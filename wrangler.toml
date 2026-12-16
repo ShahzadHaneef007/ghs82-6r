@@ -1,0 +1,25 @@
+# wrangler.toml - Cloudflare Workers/Pages configuration for School Management System
+# Learn more: https://developers.cloudflare.com/workers/wrangler/configuration/
+
+name = "school-management"
+compatibility_date = "2026-12-10"
+compatibility_flags = ["nodejs_compat"]
+
+# Pages deployment
+[deploy]
+# Deploy to Cloudflare Pages
+# wrangler pages deploy .next
+
+[env.production]
+name = "school-management"
+compatibility_date = "2026-12-10"
+compatibility_flags = ["nodejs_compat"]
+
+# Environment variables (set in Cloudflare dashboard or via wrangler)
+# NEXT_PUBLIC_SUPABASE_URL
+# NEXT_PUBLIC_SUPABASE_ANON_KEY
+# SUPABASE_SERVICE_ROLE_KEY
+
+[vars]
+# Static variables (non-secret) can go here
+# Secrets should be set via: wrangler secret put SUPABASE_SERVICE_ROLE_KEY

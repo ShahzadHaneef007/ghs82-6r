@@ -1,0 +1,15 @@
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { redirect } from "next/navigation";
+
+export async function logoutAction() {
+  const supabase = createClient();
+
+  if (!supabase) {
+    redirect("/login");
+  }
+
+  await supabase.auth.signOut();
+  redirect("/login");
+}

@@ -1,0 +1,5 @@
+Admission Number,Roll Number,First Name,Last Name,Father Name,Date of Birth,Gender,SIS Student ID,Phone,Address,Class,Section,Academic Session,Status
+ADM-2026-001,1,Ali,Khan,Ahmed Khan,2010-05-15,MALE,SIS-1001,+923001234567,123 Street Lahore,10th,Iqbal,2026-2027,ACTIVE
+ADM-2026-002,2,Sara,Ahmed,Ahmad Ali,2011-03-22,FEMALE,SIS-1002,+923009876543,456 Road Karachi,10th,Jinnah,2026-2027,ACTIVE
+ADM-2026-003,3,Usman,Raza,Raza Ullah,2009-08-10,MALE,SIS-1003,+923331112223,789 Avenue Islamabad,9th,Iqbal,2026-2027,ACTIVE
+ADM-2026-004,4,Fatima,Nawaz,Nawaz Sharif,2012-01-30,FEMALE,SIS-1004,+923213334445,321 Lane Peshawar,9th,Jinnah,2026-2027,ACTIVE
