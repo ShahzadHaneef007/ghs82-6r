@@ -1097,3 +1097,37 @@ pm run build succeeds.
 **Generated SIS_READ_TOKEN:**  vLS67ocwupDLSVhv3OzRaueeDoIxHTYFkB7DJ9CzMc (32+ char base64url). Share this with the Android app. Base URL: http://localhost:3000 (dev) or LAN IP when server binds to 0.0.0.0.
 
 **Tests:** npx tsc --noEmit clean; npm run build succeeds; all endpoints verified via curl on localhost:3000 (200/400/401/404 as expected, no-store headers present). Data was wiped earlier so snapshots are empty — populate via the main app then retest.
+
+---
+
+### Login Screen Loading States + Dashboard Shell-First Loading (2026-12-17)
+
+**Problem:** Login screen felt frozen during authentication with no in-flight feedback beyond a button-level spinner; dashboard page waited for all server data fetches (user, school info, role-scoped stats) before rendering any HTML, blocking the shell.
+
+**Fix:**
+
+1. **Login page (app/login/page.tsx):**
+   - Password eye toggle moved inside the password input (absolutely positioned at right) instead of sitting next to the label.
+   - Added a full-card loading overlay shown while loading is true: centered animated spinner + "Signing in..." text. Form is hidden during sign-in.
+   - Login button stays disabled while loading; inputs disabled while loading; duplicate submissions prevented by button disabled state.
+   - On auth failure: loading overlay removed, error shown inline + toast, button restored, form remains usable.
+
+2. **New Spinner UI component (components/ui/spinner.tsx):** animated SVG spinner (animate-spin) with size/className props; used on login overlay.
+
+3. **Dashboard shell-first loading (app/(dashboard)/dashboard/page.tsx):**
+   - getCurrentUser() and getReportSchoolInfo() now run in parallel (Promise.all) instead of sequentially.
+   - Removed all stats data fetching from the server component; stats moved to a new client component DashboardStats (app/(dashboard)/components/DashboardStats.tsx) that fetches via new server action getDashboardStats (app/(dashboard)/actions/dashboard/stats.ts) on mount.
+   - Stats wrapped in <Suspense fallback={<DashboardStatsSkeleton />}>, so the dashboard header, school name, role badge, and module cards render immediately while stats cards show animated skeletons.
+   - No data schema changes, no RLS changes, no role changes, no service-key exposure.
+
+**Files changed:**
+- app/login/page.tsx (eye icon position, loading overlay)
+- components/ui/spinner.tsx (new)
+- app/(dashboard)/dashboard/page.tsx (parallel fetches, Suspense shell, removed inline stats)
+- app/(dashboard)/components/DashboardStats.tsx (new client component)
+- app/(dashboard)/actions/dashboard/stats.ts (new server action for role-scoped stats)
+
+**Verification:** npx tsc --noEmit clean; ESLint 0 errors; npm run build succeeds.
+
+**Remaining:** Live ADMIN/TEACHER login verification pending credentials; SIS_READ_TOKEN not yet added to Vercel Environment Variables (vercel CLI not installed in this environment - add manually in Vercel dashboard). Speed optimization area not yet specified by user.
+
