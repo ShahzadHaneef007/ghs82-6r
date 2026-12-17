@@ -5,6 +5,8 @@ import { createClient } from "@/lib/supabase/server";
 import { getAdminId, getCurrentUser } from "@/lib/auth/check-admin";
 import { getSchoolInfo } from "@/lib/reports/school-info";
 import type {
+  Announcement,
+  AnnouncementInput,
   ReportSchoolInfo,
   SchoolSettings,
   SchoolSettingsInput,
@@ -145,4 +147,170 @@ export async function updateSchoolSettings(
 
   revalidatePath("/settings");
   return { success: true, error: null, data: normalizeRow(saved as Record<string, unknown>) };
+}
+
+const ANNOUNCEMENT_COLUMNS =
+  "id, title, excerpt, content, date, type, is_published, created_at, updated_at";
+
+function normalizeAnnouncement(row: Record<string, unknown>): Announcement {
+  return {
+    id: String(row.id ?? ""),
+    title: typeof row.title === "string" ? row.title : "",
+    excerpt: typeof row.excerpt === "string" && row.excerpt.trim() !== "" ? row.excerpt : null,
+    content: typeof row.content === "string" && row.content.trim() !== "" ? row.content : null,
+    date: typeof row.date === "string" ? row.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
+    type:
+      row.type === "admission" || row.type === "event" || row.type === "meeting" ||
+      row.type === "holiday" || row.type === "other"
+        ? row.type
+        : "other",
+    is_published: row.is_published === true,
+    created_at: typeof row.created_at === "string" ? row.created_at : "",
+    updated_at: typeof row.updated_at === "string" ? row.updated_at : "",
+  };
+}
+
+export async function getAnnouncements(): Promise<{
+  data: Announcement[];
+  error: string | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) return { data: [], error: "Supabase is not configured." };
+
+  const me = await getCurrentUser();
+  if (!me) return { data: [], error: "Authentication required." };
+
+  const { data, error } = await supabase
+    .from("announcements")
+    .select(ANNOUNCEMENT_COLUMNS)
+    .order("date", { ascending: false })
+    .order("created_at", { ascending: false });
+
+  if (error) return { data: [], error: error.message };
+  return { data: (data ?? []).map((row) => normalizeAnnouncement(row as Record<string, unknown>)), error: null };
+}
+
+export async function getPublishedAnnouncements(): Promise<{
+  data: Announcement[];
+  error: string | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) return { data: [], error: "Supabase is not configured." };
+
+  const { data, error } = await supabase
+    .from("announcements")
+    .select(ANNOUNCEMENT_COLUMNS)
+    .eq("is_published", true)
+    .order("date", { ascending: false })
+    .limit(20);
+
+  if (error) return { data: [], error: error.message };
+  return { data: (data ?? []).map((row) => normalizeAnnouncement(row as Record<string, unknown>)), error: null };
+}
+
+export async function createAnnouncement(
+  input: AnnouncementInput,
+): Promise<{ success: boolean; error: string | null; data: Announcement | null }> {
+  const supabase = createClient();
+  if (!supabase) return { success: false, error: "Supabase is not configured.", data: null };
+
+  const adminId = await getAdminId();
+  if (!adminId) return { success: false, error: "Only ADMIN users can manage announcements.", data: null };
+
+  const title = (input.title ?? "").trim().slice(0, 200);
+  if (!title) return { success: false, error: "Announcement title is required.", data: null };
+
+  const date = (input.date ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { success: false, error: "Invalid announcement date.", data: null };
+  }
+
+  const excerpt = (input.excerpt ?? "").trim().slice(0, 500) || null;
+  const content = (input.content ?? "").trim().slice(0, 10000) || null;
+
+  const { data, error } = await supabase
+    .from("announcements")
+    .insert({
+      title,
+      excerpt,
+      content,
+      date,
+      type: input.type ?? "other",
+      is_published: input.is_published ?? true,
+      created_by: adminId,
+    })
+    .select(ANNOUNCEMENT_COLUMNS)
+    .single();
+
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Failed to create announcement.", data: null };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/settings");
+  return { success: true, error: null, data: normalizeAnnouncement(data as Record<string, unknown>) };
+}
+
+export async function updateAnnouncement(
+  id: string,
+  input: AnnouncementInput,
+): Promise<{ success: boolean; error: string | null; data: Announcement | null }> {
+  const supabase = createClient();
+  if (!supabase) return { success: false, error: "Supabase is not configured.", data: null };
+
+  const adminId = await getAdminId();
+  if (!adminId) return { success: false, error: "Only ADMIN users can manage announcements.", data: null };
+
+  const title = (input.title ?? "").trim().slice(0, 200);
+  if (!title) return { success: false, error: "Announcement title is required.", data: null };
+
+  const date = (input.date ?? "").slice(0, 10);
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
+    return { success: false, error: "Invalid announcement date.", data: null };
+  }
+
+  const excerpt = (input.excerpt ?? "").trim().slice(0, 500) || null;
+  const content = (input.content ?? "").trim().slice(0, 10000) || null;
+
+  const { data, error } = await supabase
+    .from("announcements")
+    .update({
+      title,
+      excerpt,
+      content,
+      date,
+      type: input.type ?? "other",
+      is_published: input.is_published ?? true,
+      updated_at: new Date().toISOString(),
+      updated_by: adminId,
+    })
+    .eq("id", id)
+    .select(ANNOUNCEMENT_COLUMNS)
+    .single();
+
+  if (error || !data) {
+    return { success: false, error: error?.message ?? "Failed to update announcement.", data: null };
+  }
+
+  revalidatePath("/");
+  revalidatePath("/settings");
+  return { success: true, error: null, data: normalizeAnnouncement(data as Record<string, unknown>) };
+}
+
+export async function deleteAnnouncement(
+  id: string,
+): Promise<{ success: boolean; error: string | null }> {
+  const supabase = createClient();
+  if (!supabase) return { success: false, error: "Supabase is not configured." };
+
+  const adminId = await getAdminId();
+  if (!adminId) return { success: false, error: "Only ADMIN users can manage announcements." };
+
+  const { error } = await supabase.from("announcements").delete().eq("id", id);
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath("/");
+  revalidatePath("/settings");
+  return { success: true, error: null };
 }

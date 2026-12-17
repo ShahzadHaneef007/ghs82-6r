@@ -21,7 +21,9 @@ import {
   AlertCircle,
 } from "lucide-react";
 import { getPublicSchoolConfig } from "@/app/actions/public/school";
+import { getPublishedAnnouncements } from "@/app/(dashboard)/actions/settings/crud";
 import type { SchoolConfig } from "@/lib/config/school";
+import type { Announcement } from "@/types/index";
 
 export const metadata: Metadata = {
   title: "School Management System | Excellence in Education",
@@ -145,37 +147,6 @@ const galleryPreview = [
   },
 ];
 
-const announcements = [
-  {
-    date: "2024-01-15",
-    title: "Admissions Open for 2024-25 Academic Year",
-    excerpt:
-      "Applications are now being accepted for all grade levels. Limited seats available.",
-    type: "admission",
-  },
-  {
-    date: "2024-01-10",
-    title: "Annual Sports Day - February 20, 2024",
-    excerpt:
-      "Join us for a day of athletic competition and school spirit. Parents welcome!",
-    type: "event",
-  },
-  {
-    date: "2024-01-05",
-    title: "Parent-Teacher Conference Schedule Released",
-    excerpt:
-      "Conferences will be held January 25-26. Please book your preferred time slot.",
-    type: "meeting",
-  },
-  {
-    date: "2023-12-20",
-    title: "Winter Break: December 25 - January 5",
-    excerpt:
-      "School will be closed for winter holidays. Classes resume January 8, 2024.",
-    type: "holiday",
-  },
-];
-
 function formatDate(dateStr: string): string {
   return new Date(dateStr).toLocaleDateString("en-US", {
     month: "short",
@@ -201,6 +172,10 @@ function getAnnouncementIcon(type: string) {
 
 export default async function HomePage() {
   const config = await getPublicSchoolConfig();
+  const { data: announcements = [] } = await getPublishedAnnouncements().catch(() => ({
+    data: [] as Announcement[],
+    error: null,
+  }));
 
   return (
     <>
@@ -481,40 +456,41 @@ export default async function HomePage() {
             Latest Announcements
           </h2>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {announcements.map((announcement) => {
-              const Icon = getAnnouncementIcon(announcement.type);
-              return (
-                <article
-                  key={announcement.title}
-                  className="bg-navy-50 p-6 rounded-xl border border-navy-100 hover:border-navy-200 transition-colors"
-                >
-                  <div className="flex items-start gap-3 mb-3">
-                    <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-navy-100 text-navy-600 flex-shrink-0">
-                      <Icon className="h-5 w-5" aria-hidden="true" />
+            {announcements.length === 0 ? (
+              <p className="col-span-full text-center text-gray-500">
+                No announcements yet.
+              </p>
+            ) : (
+              announcements.map((announcement) => {
+                const Icon = getAnnouncementIcon(announcement.type);
+                return (
+                  <article
+                    key={announcement.id}
+                    className="bg-navy-50 p-6 rounded-xl border border-navy-100 hover:border-navy-200 transition-colors"
+                  >
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-navy-100 text-navy-600 flex-shrink-0">
+                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      </div>
+                      <div>
+                        <time
+                          dateTime={announcement.date}
+                          className="text-sm text-navy-500 font-medium"
+                        >
+                          {formatDate(announcement.date)}
+                        </time>
+                      </div>
                     </div>
-                    <div>
-                      <time
-                        dateTime={announcement.date}
-                        className="text-sm text-navy-500 font-medium"
-                      >
-                        {formatDate(announcement.date)}
-                      </time>
-                    </div>
-                  </div>
-                  <h3 className="text-lg font-semibold text-navy-900 mb-2">
-                    {announcement.title}
-                  </h3>
-                  <p className="text-gray-600 text-sm leading-relaxed">
-                    {announcement.excerpt}
-                  </p>
-                </article>
-              );
-            })}
-          </div>
-          <div className="text-center mt-10">
-            <p className="text-sm text-gray-500">
-              <em>Sample announcements. Replace with actual school announcements.</em>
-            </p>
+                    <h3 className="text-lg font-semibold text-navy-900 mb-2">
+                      {announcement.title}
+                    </h3>
+                    <p className="text-gray-600 text-sm leading-relaxed">
+                      {announcement.excerpt || announcement.content}
+                    </p>
+                  </article>
+                );
+              })
+            )}
           </div>
         </div>
       </section>

@@ -519,6 +519,27 @@ export interface SchoolSettingsInput {
   report_footer: string;
 }
 
+export interface Announcement {
+  id: string;
+  title: string;
+  excerpt: string | null;
+  content: string | null;
+  date: string;
+  type: "admission" | "event" | "meeting" | "holiday" | "other";
+  is_published: boolean;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface AnnouncementInput {
+  title: string;
+  excerpt: string;
+  content: string;
+  date: string;
+  type: Announcement["type"];
+  is_published: boolean;
+}
+
 export interface StudentReportCardData {
   student_result_id: string;
   snapshot_id: string;
