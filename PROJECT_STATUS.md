@@ -1131,3 +1131,35 @@ pm run build succeeds.
 
 **Remaining:** Live ADMIN/TEACHER login verification pending credentials; SIS_READ_TOKEN not yet added to Vercel Environment Variables (vercel CLI not installed in this environment - add manually in Vercel dashboard). Speed optimization area not yet specified by user.
 
+
+---
+
+### Route-Level Loading Skeletons + Dashboard Load Optimization (2026-12-17)
+
+**Goal:** Make navigation feel instant; remove frozen-screen feeling during login and data fetching.
+
+**Changes:**
+
+1. **Route-level loading skeletons** (Next.js loading.tsx convention) — shown automatically during client-side navigation between dashboard routes:
+   - components/ui/skeleton.tsx (new) — reusable animated skeleton (shadcn-style, nimate-pulse)
+   - pp/(dashboard)/loading.tsx (new) — dashboard shell skeleton (sidebar + toolbar + stats + modules)
+   - pp/(dashboard)/students/loading.tsx (new)
+   - pp/(dashboard)/examinations/loading.tsx (new)
+   - pp/(dashboard)/attendance/loading.tsx (new)
+   - pp/(dashboard)/marks/loading.tsx (new)
+   - pp/(dashboard)/classes/loading.tsx (new)
+
+2. **Dashboard sequential round trip removed** (pp/(dashboard)/dashboard/page.tsx):
+   - getCurrentUser() and getReportSchoolInfo() now run in parallel via Promise.all instead of sequentially.
+   - Stats remain client-side behind <Suspense> with skeleton fallback (from prior session), so the shell renders immediately.
+
+3. **Login/logout:**
+   - Login page (prior session): full-card loading overlay + animated spinner + "Signing in..." while authenticating; button/inputs disabled; error restores button on failure.
+   - Logout server action (pp/(dashboard)/actions/logout.ts): signs out via Supabase then redirects to /login — no screen to freeze.
+
+**Verification:** 
+px tsc --noEmit clean; ESLint 0 errors; 
+pm run build succeeds.
+
+**Not yet pushed** — awaiting owner confirmation before git push.
+
