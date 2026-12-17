@@ -26,7 +26,7 @@ import type { SchoolConfig } from "@/lib/config/school";
 import type { Announcement } from "@/types/index";
 
 export const metadata: Metadata = {
-  title: "School Management System | Excellence in Education",
+  title: "Govt. High School 82/6-R Sahiwal | Excellence in Education",
   description:
     "A premier educational institution committed to academic excellence, character development, and holistic student growth. Discover our programs, facilities, and vibrant school community.",
   keywords: [
@@ -37,16 +37,16 @@ export const metadata: Metadata = {
     "learning",
   ],
   openGraph: {
-    title: "School Management System | Excellence in Education",
+    title: "Govt. High School 82/6-R Sahiwal | Excellence in Education",
     description:
       "A premier educational institution committed to academic excellence, character development, and holistic student growth.",
     type: "website",
     locale: "en_US",
-    siteName: "School Management System",
+    siteName: "Govt. High School 82/6-R Sahiwal",
   },
   twitter: {
     card: "summary_large_image",
-    title: "School Management System | Excellence in Education",
+    title: "Govt. High School 82/6-R Sahiwal | Excellence in Education",
     description:
       "A premier educational institution committed to academic excellence, character development, and holistic student growth.",
   },

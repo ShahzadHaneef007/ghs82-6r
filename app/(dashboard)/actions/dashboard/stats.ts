@@ -27,16 +27,16 @@ export async function getDashboardStats(): Promise<{
 }> {
   const supabase = createClient();
   if (!supabase) {
-    return { stats: [], schoolName: "School Management System", isAdmin: false, error: "Supabase is not configured." };
+    return { stats: [], schoolName: "Govt. High School 82/6-R Sahiwal", isAdmin: false, error: "Supabase is not configured." };
   }
 
   const me = await getCurrentUser();
   if (!me) {
-    return { stats: [], schoolName: "School Management System", isAdmin: false, error: null };
+    return { stats: [], schoolName: "Govt. High School 82/6-R Sahiwal", isAdmin: false, error: null };
   }
 
   const isAdmin = me.role === "ADMIN";
-  const schoolName = "School Management System";
+  const schoolName = "Govt. High School 82/6-R Sahiwal";
   const today = todayKarachi();
 
   if (isAdmin) {

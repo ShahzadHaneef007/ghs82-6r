@@ -35,8 +35,8 @@ function PublicLayoutClient({ children }: { children: React.ReactNode }) {
   }, []);
 
   const config = schoolConfig ?? {
-    name: "School Management System",
-    shortName: "SMS",
+    name: "Govt. High School 82/6-R Sahiwal",
+    shortName: "GHS",
     motto: "Excellence in Education",
     address: null,
     phone: null,

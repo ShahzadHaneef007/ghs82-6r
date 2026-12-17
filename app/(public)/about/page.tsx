@@ -19,11 +19,11 @@ import { getPublicSchoolConfig } from "@/app/actions/public/school";
 import type { SchoolConfig } from "@/lib/config/school";
 
 export const metadata: Metadata = {
-  title: "About Us | School Management System",
+  title: "About Us | Govt. High School 82/6-R Sahiwal",
   description:
     "Learn about our school&apos;s mission, vision, educational philosophy, and the facilities that make us a premier educational institution.",
   openGraph: {
-    title: "About Us | School Management System",
+    title: "About Us | Govt. High School 82/6-R Sahiwal",
     description:
       "Learn about our school&apos;s mission, vision, educational philosophy, and facilities.",
     type: "website",

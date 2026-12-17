@@ -41,7 +41,7 @@ function header(doc: jsPDF, title: string, subtitle: string | null, schoolName?:
   const w = doc.internal.pageSize.getWidth();
   doc.setFont("helvetica", "bold");
   doc.setFontSize(16);
-  doc.text(schoolName?.trim() || "School Management System", w / 2, 14, { align: "center" });
+  doc.text(schoolName?.trim() || "Govt. High School 82/6-R Sahiwal", w / 2, 14, { align: "center" });
   doc.setFontSize(13);
   doc.text(title, w / 2, 22, { align: "center" });
   if (subtitle) {

@@ -176,7 +176,7 @@ export default async function DashboardPage() {
   }
 
   const isAdmin = me.role === "ADMIN";
-  const schoolName = schoolRes?.name?.trim() || "School Management System";
+  const schoolName = schoolRes?.name?.trim() || "Govt. High School 82/6-R Sahiwal";
   const groups = isAdmin ? ADMIN_GROUPS : TEACHER_GROUPS;
 
   return (

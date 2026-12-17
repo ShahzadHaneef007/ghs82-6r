@@ -2,7 +2,7 @@ import type { ReportSchoolInfo } from "@/types/index";
 
 export function getSchoolInfo(): ReportSchoolInfo {
   return {
-    name: process.env.NEXT_PUBLIC_SCHOOL_NAME?.trim() || "School Management System",
+    name: process.env.NEXT_PUBLIC_SCHOOL_NAME?.trim() || "Govt. High School 82/6-R Sahiwal",
     address: process.env.NEXT_PUBLIC_SCHOOL_ADDRESS?.trim() || null,
     phone: process.env.NEXT_PUBLIC_SCHOOL_PHONE?.trim() || null,
     email: process.env.NEXT_PUBLIC_SCHOOL_EMAIL?.trim() || null,

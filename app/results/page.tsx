@@ -172,7 +172,7 @@ function ResultCard({
 }
 
 export default function PublicResultsPage() {
-  const [schoolName, setSchoolName] = useState<string>("School Management System");
+  const [schoolName, setSchoolName] = useState<string>("Govt. High School 82/6-R Sahiwal");
   const [sessions, setSessions] = useState<PublicSession[]>([]);
   const [examinations, setExaminations] = useState<PublicExamination[]>([]);
   const [classes, setClasses] = useState<PublicClass[]>([]);
@@ -194,7 +194,7 @@ export default function PublicResultsPage() {
         const { sessions, error, school } = await getPublishedSessionsPublic();
         if (!ignore) {
           if (error) setError(error);
-          if (school) setSchoolName(school.name || "School Management System");
+          if (school) setSchoolName(school.name || "Govt. High School 82/6-R Sahiwal");
           setSessions(sessions || []);
         }
       } catch {

@@ -14,8 +14,8 @@ const geistMono = Geist_Mono({
 });
 
 export const metadata: Metadata = {
-  title: "School Management System",
-  description: "School Management System for managing students, teachers, attendance, and examinations",
+  title: "Govt. High School 82/6-R Sahiwal",
+  description: "Govt. High School 82/6-R Sahiwal for managing students, teachers, attendance, and examinations",
 };
 
 export default function RootLayout({
