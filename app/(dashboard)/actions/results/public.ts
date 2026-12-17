@@ -80,7 +80,15 @@ export async function getPublishedResultsPublic({
   // Get the latest published snapshot for each examination+class+section combination
   let query = supabase
     .from("examination_result_snapshot")
-    .select("*")
+    .select(
+      `
+      *,
+      examinations (title, examination_type),
+      classes (name),
+      sections (name),
+      academic_sessions (name)
+    `,
+    )
     .order("published_at", { ascending: false });
 
   if (examination_id) {
@@ -273,12 +281,22 @@ export async function getPublishedResultsPublic({
         overall_result_status: overallStatus,
         rank: null,
         subject_results: subjects,
-        // Public display fields
-        class_name: (snap?.class_name as string) || null,
-        section_name: (snap?.section_name as string) || null,
-        session_name: (snap?.session_name as string) || null,
-        examination_title: (snap?.examination_title as string) || null,
-        examination_type: (snap?.examination_type as string) || null,
+        // Public display fields (read from embedded related tables)
+        class_name:
+          (snap?.classes as Array<{ name: string } | null> | undefined)?.[0]
+            ?.name || null,
+        section_name:
+          (snap?.sections as Array<{ name: string } | null> | undefined)?.[0]
+            ?.name || null,
+        session_name:
+          (snap?.academic_sessions as Array<{ name: string } | null> |
+            undefined)?.[0]?.name || null,
+        examination_title:
+          (snap?.examinations as Array<{ title: string } | null> | undefined)
+            ?.[0]?.title || null,
+        examination_type:
+          (snap?.examinations as Array<{ examination_type: string } | null> |
+            undefined)?.[0]?.examination_type || null,
         published_at: (snap?.published_at as string) || null,
       });
     }
@@ -347,14 +365,13 @@ export async function getPublishedExaminationsPublic(): Promise<{
       id,
       published_at,
       examination_id,
-      examination_title,
-      examination_type,
+      examinations (title, examination_type),
       class_id,
-      class_name,
+      classes (name),
       section_id,
-      section_name,
+      sections (name),
       academic_session_id,
-      session_name
+      academic_sessions (name)
     `,
     )
     .order("published_at", { ascending: false });
@@ -364,18 +381,30 @@ export async function getPublishedExaminationsPublic(): Promise<{
   }
 
   return {
-    examinations: ((data || []) as Array<Record<string, unknown>>).map((s) => ({
-      id: String(s.id),
-      title: String(s.examination_title || ""),
-      examination_type: String(s.examination_type || ""),
-      academic_session_id: String(s.academic_session_id || ""),
-      session_name: (s.session_name as string) || null,
-      class_id: String(s.class_id || ""),
-      class_name: (s.class_name as string) || null,
-      section_id: String(s.section_id || ""),
-      section_name: (s.section_name as string) || null,
-      published_at: String(s.published_at || ""),
-    })),
+    examinations: ((data || []) as Array<Record<string, unknown>>).map((s) => {
+      const exams =
+        (s.examinations as Array<{ title: string; examination_type: string }> |
+          null) ?? null;
+      const exam = exams?.[0];
+      const classes =
+        (s.classes as Array<{ name: string }> | null) ?? null;
+      const sections =
+        (s.sections as Array<{ name: string }> | null) ?? null;
+      const sessions =
+        (s.academic_sessions as Array<{ name: string }> | null) ?? null;
+      return {
+        id: String(s.id),
+        title: exam?.title || "",
+        examination_type: exam?.examination_type || "",
+        academic_session_id: String(s.academic_session_id || ""),
+        session_name: sessions?.[0]?.name || null,
+        class_id: String(s.class_id || ""),
+        class_name: classes?.[0]?.name || null,
+        section_id: String(s.section_id || ""),
+        section_name: sections?.[0]?.name || null,
+        published_at: String(s.published_at || ""),
+      };
+    }),
     error: null,
   };
 }
