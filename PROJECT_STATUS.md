@@ -1062,6 +1062,14 @@ pm run build succeeds.
 
 ---
 
+### Dummy operational data wiped again (4th wipe, 2026-12-17)
+
+**Action:** Same operational-only wipe at owner request so real data could be imported: backup to backup_before_wipe4_2026-12-17.json (18 tables incl. announcements + school_settings, 108,878 bytes), then FK-safe delete in one transaction via wipe_operational.sql: students (54), attendance (105), examinations (2) + examination_classes/subjects, marks (6) + workflow history (4), published snapshot (1: 3 student / 6 subject results), examination_student_result (3), examination_subject_result (6), teacher_assignments (3), student_comments (1); zero-count tables re-deleted harmlessly. Verified by recount: all 16 operational tables = 0. Kept (as before): profiles (4, logins), academic_sessions (1), classes (3), sections (8), subjects (4), class_subjects (8), examination_grading_config + boundaries, school_settings (real config: Govt. High School 82/6R Sahiwal, principal Manzoor Watto, address/phone/email), and 1 announcement (kept so the public homepage still shows it). sis_devices/sis_sync_logs were 0.
+
+**Tests:** Remote row-count verification before/after (no code changes). Public pages unchanged (school name from code default; announcement retained); /results empty until real results are published.
+
+---
+
 ### Dashboard reviewed and redesigned (dashboard only) (2026-12-16)
 
 **Review finding:** Old dashboard was 100% dummy static data - invented stat values (1,234 students etc.), fabricated recent-attendance/examination rows, duplicate attendance quick links, Add Student pointing at the list page, and View Reports pointing at dead /reports route. **Redesign (app/(dashboard)/dashboard/page.tsx only; no other page/action/functionality touched):** server component showing school name from Settings (getReportSchoolInfo) + role badge; live read-only counts scoped by role - ADMIN: active students, teachers, classes (+sections), attendance today (present + % of marked, Asia/Karachi date), marks awaiting approval (SUBMITTED), published snapshots; TEACHER: ACTIVE assignments (+distinct classes), my examination subjects, attendance marked by me today, published snapshots matching my assignment triples. Below, grouped Modules cards mirroring the sidebar feature set with links only to existing routes (ADMIN: Academics/People/Attendance/Examinations/Account & Settings incl. /settings; TEACHER: Attendance/Examinations/Account). Fake tables and dead links removed. Stat cards link to their modules.
