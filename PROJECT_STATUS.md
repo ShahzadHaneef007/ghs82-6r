@@ -1302,12 +1302,12 @@ pm run build: SUCCESS (66 routes compiled)
 - Hero image, about image (replace placeholder SVGs in public/images/)
 - Actual gallery photographs (replace placeholder SVGs)
 - Mission/vision statements (currently using defaults)
-- Real announcements content
+- Announcements content (now manageable from /settings -> Announcements; the public homepage reads published rows from the `announcements` table, migration 030)
 
 **Remaining Work:**
 - Owner to configure school details via /settings page (ADMIN only)
 - Replace placeholder images with actual photographs
-- Add real announcements content
+- Add real announcements content via /settings -> Announcements (create/edit/publish/delete)
 - Optional: Implement actual contact form backend (currently simulated)
 - Optional: Add Google Maps embed when address is configured
 
