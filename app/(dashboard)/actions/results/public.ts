@@ -2,28 +2,10 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getReportSchoolInfo } from "@/app/(dashboard)/actions/settings/crud";
-import type {
-  ResultOverview,
-  ExaminationStudentResultSnapshot,
-  ExaminationSubjectResultSnapshot,
-} from "@/types/index";
-
-interface PublicStudentResult extends ExaminationStudentResultSnapshot {
-  class_name: string | null;
-  section_name: string | null;
-  session_name: string | null;
-  examination_title: string | null;
-  examination_type: string | null;
-  father_name: string | null;
-  published_at: string | null;
-}
-
-interface PublicResultOverview extends ResultOverview {
-  students: PublicStudentResult[];
-}
+import type { ExaminationSubjectResultSnapshot } from "@/types/index";
 
 interface SchoolInfo {
-  name: string;
+  name: string | null;
   motto: string | null;
   address: string | null;
   phone: string | null;
@@ -31,326 +13,132 @@ interface SchoolInfo {
   principalName: string | null;
 }
 
-export async function getPublishedResultsPublic({
-  examination_id,
-  class_id,
-  section_id,
-  academic_session_id,
-}: {
-  examination_id?: string;
-  class_id?: string;
-  section_id?: string;
-  academic_session_id?: string;
-}): Promise<{
-  overview: PublicResultOverview;
-  error: string | null;
-  school: SchoolInfo | null;
-}> {
-  const emptyOverview: PublicResultOverview = {
-    total_students: 0,
-    completed_results: 0,
-    incomplete_results: 0,
-    passed_students: 0,
-    failed_students: 0,
-    absent_students: 0,
-    average_percentage: null,
-    highest_percentage: null,
-    lowest_percentage: null,
-    students: [],
-  };
+export interface PublicSession {
+  id: string;
+  name: string;
+}
 
-  const supabase = createClient();
-  if (!supabase) {
-    return { overview: emptyOverview, error: "Supabase is not configured.", school: null };
-  }
+export interface PublicExamination {
+  id: string;
+  title: string;
+  examination_type: string;
+  published_at: string;
+}
 
-  // Get school info for the public landing page
+export interface PublicClass {
+  id: string;
+  name: string;
+}
+
+export interface PublicSection {
+  id: string;
+  name: string;
+}
+
+export interface PublicStudentResult {
+  id: string;
+  student_name: string | null;
+  roll_number: string | null;
+  admission_number: string | null;
+  examination_title: string | null;
+  class_name: string | null;
+  section_name: string | null;
+  session_name: string | null;
+  subject_results: ExaminationSubjectResultSnapshot[];
+  total_obtained_marks: number;
+  total_maximum_marks: number;
+  overall_percentage: number | null;
+  overall_result_status: string;
+  total_passed_subjects: number;
+  total_failed_subjects: number;
+  total_absent_subjects: number;
+  total_pending_subjects: number;
+  total_subjects: number;
+  published_at: string | null;
+}
+
+const emptySchool: SchoolInfo = {
+  name: null,
+  motto: null,
+  address: null,
+  phone: null,
+  email: null,
+  principalName: null,
+};
+
+function normalizeStudent(
+  students:
+    | Record<string, unknown>
+    | Array<Record<string, unknown>>
+    | null
+    | undefined,
+): Record<string, unknown> | null {
+  if (!students) return null;
+  const arr = Array.isArray(students) ? students : [students];
+  return arr[0] ?? null;
+}
+
+async function getSchool(): Promise<SchoolInfo | null> {
   const school = await getReportSchoolInfo().catch(() => null);
-  const schoolInfo = school
-    ? {
-        name: school.name,
-        motto: school.motto ?? null,
-        address: school.address,
-        phone: school.phone,
-        email: school.email,
-        principalName: school.principalName ?? null,
-      }
-    : null;
-
-  // Get the latest published snapshot for each examination+class+section combination
-  let query = supabase
-    .from("examination_result_snapshot")
-    .select(
-      `
-      *,
-      examinations (title, examination_type),
-      classes (name),
-      sections (name),
-      academic_sessions (name)
-    `,
-    )
-    .order("published_at", { ascending: false });
-
-  if (examination_id) {
-    query = query.eq("examination_id", examination_id);
-  }
-  if (class_id) {
-    query = query.eq("class_id", class_id);
-  }
-  if (section_id) {
-    query = query.eq("section_id", section_id);
-  }
-
-  const { data: snapshots, error: snapError } = await query;
-
-  if (snapError) {
-    return {
-      overview: emptyOverview,
-      error: snapError.message,
-      school: schoolInfo,
-    };
-  }
-
-  // Filter to academic_session_id if provided (need to join examinations)
-  let filteredSnapshots = (snapshots || []) as Array<Record<string, unknown>>;
-
-  if (academic_session_id) {
-    const examIds = filteredSnapshots.map((s) => String(s.examination_id));
-    if (examIds.length > 0) {
-      const { data: exams } = await supabase
-        .from("examinations")
-        .select("id, academic_session_id")
-        .in("id", examIds);
-      const sessionExamIds = new Set(
-        (exams || [])
-          .filter((e) => String(e.academic_session_id) === academic_session_id)
-          .map((e) => String(e.id)),
-      );
-      filteredSnapshots = filteredSnapshots.filter((s) =>
-        sessionExamIds.has(String(s.examination_id)),
-      );
-    } else {
-      filteredSnapshots = [];
-    }
-  }
-
-  // Get student results for all snapshots
-  const snapshotIds = filteredSnapshots.map((s) => String(s.id));
-  const allStudentResults: PublicStudentResult[] = [];
-
-  if (snapshotIds.length > 0) {
-    const { data: studentResults, error: srError } = await supabase
-      .from("examination_student_result")
-      .select(
-        `
-        *,
-        students!examination_student_result_student_id_fkey (
-          first_name, last_name, roll_number, admission_number
-        )
-      `,
-      )
-      .in("snapshot_id", snapshotIds);
-
-    if (srError) {
-      return {
-        overview: emptyOverview,
-        error: srError.message,
-        school: schoolInfo,
-      };
-    }
-
-    for (const row of (studentResults || []) as Array<Record<string, unknown>>) {
-      const r = row as Record<string, unknown>;
-      const student = r.students as Record<string, unknown> | null;
-
-      // Get subject results for this student
-      const { data: subjectResults } = await supabase
-        .from("examination_subject_result")
-        .select("*")
-        .eq("student_result_id", String(r.id));
-
-      const subjects: ExaminationSubjectResultSnapshot[] = [];
-
-      if (subjectResults) {
-        for (const sr of subjectResults as Array<Record<string, unknown>>) {
-          const srr = sr as Record<string, unknown>;
-          const isAbsent = Boolean(srr.is_absent);
-          const obtainedMarks =
-            srr.obtained_marks === null || srr.obtained_marks === undefined
-              ? null
-              : Number(srr.obtained_marks);
-          let resultStatus: "PASS" | "FAIL" | "ABSENT" | "PENDING" = "PENDING";
-          if (isAbsent) {
-            resultStatus = "ABSENT";
-          } else if (obtainedMarks === null) {
-            resultStatus = "PENDING";
-          } else if (obtainedMarks >= Number(srr.passing_marks || 0)) {
-            resultStatus = "PASS";
-          } else {
-            resultStatus = "FAIL";
-          }
-          subjects.push({
-            id: String(srr.id || ""),
-            examination_subject_id: String(srr.examination_subject_id || ""),
-            subject_name: (srr.subject_name as string) || null,
-            maximum_marks: Number(srr.maximum_marks) || 0,
-            passing_marks: Number(srr.passing_marks) || 0,
-            obtained_marks: obtainedMarks,
-            is_absent: isAbsent,
-            percentage:
-              srr.percentage === null || srr.percentage === undefined
-                ? null
-                : Number(srr.percentage),
-            result_status: resultStatus,
-            grade: (srr.grade as string) || null,
-            grade_point:
-              srr.grade_point === null || srr.grade_point === undefined
-                ? null
-                : Number(srr.grade_point),
-          });
-        }
-      }
-
-      // Calculate totals
-      let totalObtained = 0;
-      let totalMaximum = 0;
-      let passed = 0;
-      let failed = 0;
-      let absent = 0;
-      let pending = 0;
-
-      for (const sub of subjects) {
-        if (sub.is_absent) {
-          absent++;
-        } else if (sub.obtained_marks === null) {
-          pending++;
-        } else {
-          totalObtained += sub.obtained_marks;
-          totalMaximum += sub.maximum_marks;
-          if (sub.obtained_marks >= sub.passing_marks) {
-            passed++;
-          } else {
-            failed++;
-          }
-        }
-      }
-
-      const totalSubjects = subjects.length;
-      const completedResults = totalSubjects - pending;
-      const overallPercentage = totalMaximum > 0 ? (totalObtained / totalMaximum) * 100 : null;
-      let overallStatus: "PASS" | "FAIL" | "INCOMPLETE" | "ABSENT_ALL";
-
-      if (absent === totalSubjects && totalSubjects > 0) {
-        overallStatus = "ABSENT_ALL";
-      } else if (pending > 0) {
-        overallStatus = "INCOMPLETE";
-      } else if (failed > 0) {
-        overallStatus = "FAIL";
-      } else if (passed > 0 && totalSubjects > 0) {
-        overallStatus = "PASS";
-      } else {
-        overallStatus = "INCOMPLETE";
-      }
-
-      const snapshot = filteredSnapshots.find((s) => String(s.id) === String(r.snapshot_id));
-      const snap = snapshot as Record<string, unknown> | undefined;
-
-      allStudentResults.push({
-        id: String(r.id || ""),
-        snapshot_id: String(r.snapshot_id || ""),
-        student_id: String(r.student_id || ""),
-        student_name:
-          student && typeof student.first_name === "string"
-            ? `${student.first_name} ${student.last_name || ""}`.trim()
-            : null,
-        father_name: null,
-        roll_number: student ? (student.roll_number as string | null) : null,
-        admission_number: student ? (student.admission_number as string | null) : null,
-        examination_id: String(snap?.examination_id || ""),
-        class_id: String(snap?.class_id || ""),
-        section_id: String(snap?.section_id || ""),
-        academic_session_id: String(snap?.academic_session_id || ""),
-        total_maximum_marks: totalMaximum,
-        total_obtained_marks: totalObtained,
-        overall_percentage: overallPercentage,
-        total_passed_subjects: passed,
-        total_failed_subjects: failed,
-        total_absent_subjects: absent,
-        total_pending_subjects: pending,
-        total_subjects: totalSubjects,
-        overall_result_status: overallStatus,
-        rank: null,
-        subject_results: subjects,
-        // Public display fields (read from embedded related tables)
-        class_name:
-          (snap?.classes as Array<{ name: string } | null> | undefined)?.[0]
-            ?.name || null,
-        section_name:
-          (snap?.sections as Array<{ name: string } | null> | undefined)?.[0]
-            ?.name || null,
-        session_name:
-          (snap?.academic_sessions as Array<{ name: string } | null> |
-            undefined)?.[0]?.name || null,
-        examination_title:
-          (snap?.examinations as Array<{ title: string } | null> | undefined)
-            ?.[0]?.title || null,
-        examination_type:
-          (snap?.examinations as Array<{ examination_type: string } | null> |
-            undefined)?.[0]?.examination_type || null,
-        published_at: (snap?.published_at as string) || null,
-      });
-    }
-  }
-
-  // Calculate summary statistics
-  const totalStudents = allStudentResults.length;
-  const completedResults = allStudentResults.filter((s) => s.total_pending_subjects === 0).length;
-  const incompleteResults = totalStudents - completedResults;
-  const passedStudents = allStudentResults.filter((s) => s.overall_result_status === "PASS").length;
-  const failedStudents = allStudentResults.filter((s) => s.overall_result_status === "FAIL").length;
-  const absentStudents = allStudentResults.filter((s) => s.overall_result_status === "ABSENT_ALL").length;
-
-  const percentages = allStudentResults
-    .filter((s) => s.overall_percentage !== null)
-    .map((s) => s.overall_percentage!);
-  const averagePercentage =
-    percentages.length > 0
-      ? percentages.reduce((a, b) => a + b, 0) / percentages.length
-      : null;
-  const highestPercentage = percentages.length > 0 ? Math.max(...percentages) : null;
-  const lowestPercentage = percentages.length > 0 ? Math.min(...percentages) : null;
-
+  if (!school) return null;
   return {
-    overview: {
-      total_students: totalStudents,
-      completed_results: completedResults,
-      incomplete_results: incompleteResults,
-      passed_students: passedStudents,
-      failed_students: failedStudents,
-      absent_students: absentStudents,
-      average_percentage: averagePercentage,
-      highest_percentage: highestPercentage,
-      lowest_percentage: lowestPercentage,
-      students: allStudentResults,
-    },
-    error: null,
-    school: schoolInfo,
+    name: school.name,
+    motto: school.motto ?? null,
+    address: school.address,
+    phone: school.phone,
+    email: school.email,
+    principalName: school.principalName ?? null,
   };
 }
 
-export async function getPublishedExaminationsPublic(): Promise<{
-  examinations: Array<{
-    id: string;
-    title: string;
-    examination_type: string;
-    academic_session_id: string;
-    session_name: string | null;
-    class_id: string;
-    class_name: string | null;
-    section_id: string;
-    section_name: string | null;
-    published_at: string;
-  }>;
+export async function getPublishedSessionsPublic(): Promise<{
+  sessions: PublicSession[];
+  error: string | null;
+  school: SchoolInfo | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) {
+    return { sessions: [], error: "Supabase is not configured.", school: null };
+  }
+
+  const school = await getSchool();
+
+  // Sessions that have at least one published snapshot
+  const { data, error } = await supabase
+    .from("academic_sessions")
+    .select("id, name")
+    .eq("archived", false)
+    .order("name");
+
+  if (error) {
+    return { sessions: [], error: error.message, school };
+  }
+
+  // Only keep sessions that have published snapshots
+  const sessionIds = (data || []).map((s) => s.id);
+  let sessions = (data || []) as PublicSession[];
+  if (sessionIds.length > 0) {
+    const { data: snapshots } = await supabase
+      .from("examination_result_snapshot")
+      .select("academic_session_id")
+      .not("published_at", "is", null);
+    const publishedSessionIds = new Set(
+      (snapshots || [])
+        .map((s) => s.academic_session_id)
+        .filter(Boolean),
+    );
+    sessions = sessions.filter((s) => publishedSessionIds.has(s.id));
+  }
+
+  return { sessions, error: null, school };
+}
+
+export async function getPublishedExaminationsForSession({
+  academic_session_id,
+}: {
+  academic_session_id: string;
+}): Promise<{
+  examinations: PublicExamination[];
   error: string | null;
 }> {
   const supabase = createClient();
@@ -362,49 +150,481 @@ export async function getPublishedExaminationsPublic(): Promise<{
     .from("examination_result_snapshot")
     .select(
       `
-      id,
-      published_at,
       examination_id,
       examinations (title, examination_type),
-      class_id,
-      classes (name),
-      section_id,
-      sections (name),
-      academic_session_id,
-      academic_sessions (name)
+      published_at
     `,
     )
+    .eq("academic_session_id", academic_session_id)
+    .not("published_at", "is", null)
     .order("published_at", { ascending: false });
 
   if (error) {
     return { examinations: [], error: error.message };
   }
 
+  const seen = new Set<string>();
+  const examinations: PublicExamination[] = [];
+  for (const s of (data || []) as Array<Record<string, unknown>>) {
+    const exams =
+      (s.examinations as Array<{ title: string; examination_type: string }> |
+        null) ?? null;
+    const exam = exams?.[0];
+    if (!exam || seen.has(exam.title)) continue;
+    seen.add(exam.title);
+    examinations.push({
+      id: String(s.examination_id),
+      title: exam.title || "",
+      examination_type: exam.examination_type || "",
+      published_at: String(s.published_at || ""),
+    });
+  }
+
+  return { examinations, error: null };
+}
+
+export async function getClassesForExamination({
+  examination_id,
+}: {
+  examination_id: string;
+}): Promise<{
+  classes: PublicClass[];
+  error: string | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) {
+    return { classes: [], error: "Supabase is not configured." };
+  }
+
+  const { data, error } = await supabase
+    .from("examination_result_snapshot")
+    .select(
+      `
+      class_id,
+      classes (name)
+    `,
+    )
+    .eq("examination_id", examination_id)
+    .not("published_at", "is", null);
+
+  if (error) {
+    return { classes: [], error: error.message };
+  }
+
+  const seen = new Set<string>();
+  const classes: PublicClass[] = [];
+  for (const s of (data || []) as Array<Record<string, unknown>>) {
+    const classesArr =
+      (s.classes as Array<{ name: string }> | null) ?? null;
+    const c = classesArr?.[0];
+    if (!c || seen.has(c.name)) continue;
+    seen.add(c.name);
+    classes.push({ id: String(s.class_id), name: c.name });
+  }
+
+  return { classes, error: null };
+}
+
+export async function getSectionsForClassAndExam({
+  examination_id,
+  class_id,
+}: {
+  examination_id: string;
+  class_id: string;
+}): Promise<{
+  sections: PublicSection[];
+  error: string | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) {
+    return { sections: [], error: "Supabase is not configured." };
+  }
+
+  const { data, error } = await supabase
+    .from("examination_result_snapshot")
+    .select(
+      `
+      section_id,
+      sections (name)
+    `,
+    )
+    .eq("examination_id", examination_id)
+    .eq("class_id", class_id)
+    .not("published_at", "is", null);
+
+  if (error) {
+    return { sections: [], error: error.message };
+  }
+
+  const seen = new Set<string>();
+  const sections: PublicSection[] = [];
+  for (const s of (data || []) as Array<Record<string, unknown>>) {
+    const sectionsArr =
+      (s.sections as Array<{ name: string }> | null) ?? null;
+    const sec = sectionsArr?.[0];
+    if (!sec || seen.has(sec.name)) continue;
+    seen.add(sec.name);
+    sections.push({ id: String(s.section_id), name: sec.name });
+  }
+
+  return { sections, error: null };
+}
+
+export async function getStudentsForSectionAndExam({
+  examination_id,
+  class_id,
+  section_id,
+}: {
+  examination_id: string;
+  class_id: string;
+  section_id: string;
+}): Promise<{
+  students: PublicStudentResult[];
+  error: string | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) {
+    return { students: [], error: "Supabase is not configured." };
+  }
+
+  // Find the published snapshot for this exam+class+section
+  const { data: snapshots, error: snapError } = await supabase
+    .from("examination_result_snapshot")
+    .select(
+      `
+      id,
+      examinations (title, examination_type),
+      classes (name),
+      sections (name),
+      academic_sessions (name),
+      published_at
+    `,
+    )
+    .eq("examination_id", examination_id)
+    .eq("class_id", class_id)
+    .eq("section_id", section_id)
+    .not("published_at", "is", null)
+    .order("published_at", { ascending: false })
+    .limit(1);
+
+  if (snapError) {
+    return { students: [], error: snapError.message };
+  }
+
+  const snapshot = (snapshots || [])[0] as Record<string, unknown> | undefined;
+  if (!snapshot) {
+    return { students: [], error: null };
+  }
+
+  const snapshotId = String(snapshot.id);
+  const exams =
+    (snapshot.examinations as Array<{ title: string }> | null) ?? null;
+  const classes =
+    (snapshot.classes as Array<{ name: string }> | null) ?? null;
+  const sections =
+    (snapshot.sections as Array<{ name: string }> | null) ?? null;
+  const sessions =
+    (snapshot.academic_sessions as Array<{ name: string }> | null) ?? null;
+
+  const examination_title = exams?.[0]?.title || null;
+  const class_name = classes?.[0]?.name || null;
+  const section_name = sections?.[0]?.name || null;
+  const session_name = sessions?.[0]?.name || null;
+  const published_at = (snapshot.published_at as string) || null;
+
+  // Get student results for this snapshot
+  const { data: studentResults, error: srError } = await supabase
+    .from("examination_student_result")
+    .select(
+      `
+      id,
+      total_obtained_marks,
+      total_maximum_marks,
+      overall_percentage,
+      overall_result_status,
+      total_passed_subjects,
+      total_failed_subjects,
+      total_absent_subjects,
+      total_pending_subjects,
+      total_subjects,
+      students!examination_student_result_student_id_fkey (
+        first_name, last_name, roll_number, admission_number
+      )
+    `,
+    )
+    .eq("snapshot_id", snapshotId);
+
+  if (srError) {
+    return { students: [], error: srError.message };
+  }
+
+  const studentResultIds = (studentResults || []).map(
+    (r) => String((r as Record<string, unknown>).id),
+  );
+
+  // Get subject results for all students in parallel
+  const subjectsByStudent: Record<string, ExaminationSubjectResultSnapshot[]> =
+    {};
+  if (studentResultIds.length > 0) {
+    const { data: subjectResults, error: subError } = await supabase
+      .from("examination_subject_result")
+      .select("*")
+      .in("student_result_id", studentResultIds);
+
+    if (!subError && subjectResults) {
+      for (const sr of subjectResults as Array<Record<string, unknown>>) {
+        const sid = String(sr.student_result_id);
+        const isAbsent = Boolean(sr.is_absent);
+        const obtainedMarks =
+          sr.obtained_marks === null || sr.obtained_marks === undefined
+            ? null
+            : Number(sr.obtained_marks);
+        subjectsByStudent[sid] = [
+          ...(subjectsByStudent[sid] || []),
+          {
+            id: String(sr.id || ""),
+            examination_subject_id: String(sr.examination_subject_id || ""),
+            subject_name: (sr.subject_name as string) || null,
+            maximum_marks: Number(sr.maximum_marks) || 0,
+            passing_marks: Number(sr.passing_marks) || 0,
+            obtained_marks: obtainedMarks,
+            is_absent: isAbsent,
+            percentage:
+              sr.percentage === null || sr.percentage === undefined
+                ? null
+                : Number(sr.percentage),
+            result_status: isAbsent
+              ? "ABSENT"
+              : obtainedMarks === null
+                ? "PENDING"
+                : obtainedMarks >= Number(sr.passing_marks || 0)
+                  ? "PASS"
+                  : "FAIL",
+            grade: (sr.grade as string) || null,
+            grade_point:
+              sr.grade_point === null || sr.grade_point === undefined
+                ? null
+                : Number(sr.grade_point),
+          },
+        ];
+      }
+    }
+  }
+
+  const students: PublicStudentResult[] = [];
+  for (const r of (studentResults || []) as Array<Record<string, unknown>>) {
+    const student = normalizeStudent(
+      r.students as
+        | Record<string, unknown>
+        | Array<Record<string, unknown>>
+        | null
+        | undefined,
+    );
+    const sid = String(r.id || "");
+    students.push({
+      id: sid,
+      student_name:
+        student && typeof student.first_name === "string"
+          ? `${student.first_name} ${student.last_name || ""}`.trim()
+          : null,
+      roll_number: student ? (student.roll_number as string | null) : null,
+      admission_number: student
+        ? (student.admission_number as string | null)
+        : null,
+      examination_title,
+      class_name,
+      section_name,
+      session_name,
+      subject_results: subjectsByStudent[sid] || [],
+      total_obtained_marks: Number(r.total_obtained_marks) || 0,
+      total_maximum_marks: Number(r.total_maximum_marks) || 0,
+      overall_percentage:
+        r.overall_percentage === null || r.overall_percentage === undefined
+          ? null
+          : Number(r.overall_percentage),
+      overall_result_status: String(r.overall_result_status || ""),
+      total_passed_subjects: Number(r.total_passed_subjects) || 0,
+      total_failed_subjects: Number(r.total_failed_subjects) || 0,
+      total_absent_subjects: Number(r.total_absent_subjects) || 0,
+      total_pending_subjects: Number(r.total_pending_subjects) || 0,
+      total_subjects: Number(r.total_subjects) || 0,
+      published_at,
+    });
+  }
+
+  return { students, error: null };
+}
+
+export async function getStudentResultPublic({
+  snapshot_id,
+  student_result_id,
+}: {
+  snapshot_id: string;
+  student_result_id: string;
+}): Promise<{
+  student: PublicStudentResult | null;
+  error: string | null;
+}> {
+  const supabase = createClient();
+  if (!supabase) {
+    return { student: null, error: "Supabase is not configured." };
+  }
+
+  const { data: snapshots, error: snapError } = await supabase
+    .from("examination_result_snapshot")
+    .select(
+      `
+      id,
+      examinations (title, examination_type),
+      classes (name),
+      sections (name),
+      academic_sessions (name),
+      published_at
+    `,
+    )
+    .eq("id", snapshot_id)
+    .not("published_at", "is", null)
+    .limit(1);
+
+  if (snapError) {
+    return { student: null, error: snapError.message };
+  }
+
+  const snapshot = (snapshots || [])[0] as Record<string, unknown> | undefined;
+  if (!snapshot) {
+    return { student: null, error: "Result not found or not published." };
+  }
+
+  const exams =
+    (snapshot.examinations as Array<{ title: string }> | null) ?? null;
+  const classes =
+    (snapshot.classes as Array<{ name: string }> | null) ?? null;
+  const sections =
+    (snapshot.sections as Array<{ name: string }> | null) ?? null;
+  const sessions =
+    (snapshot.academic_sessions as Array<{ name: string }> | null) ?? null;
+
+  const examination_title = exams?.[0]?.title || null;
+  const class_name = classes?.[0]?.name || null;
+  const section_name = sections?.[0]?.name || null;
+  const session_name = sessions?.[0]?.name || null;
+  const published_at = (snapshot.published_at as string) || null;
+
+  const { data: studentResults, error: srError } = await supabase
+    .from("examination_student_result")
+    .select(
+      `
+      id,
+      total_obtained_marks,
+      total_maximum_marks,
+      overall_percentage,
+      overall_result_status,
+      total_passed_subjects,
+      total_failed_subjects,
+      total_absent_subjects,
+      total_pending_subjects,
+      total_subjects,
+      students!examination_student_result_student_id_fkey (
+        first_name, last_name, roll_number, admission_number
+      )
+    `,
+    )
+    .eq("snapshot_id", snapshot_id)
+    .eq("id", student_result_id)
+    .limit(1);
+
+  if (srError) {
+    return { student: null, error: srError.message };
+  }
+
+  const result = (studentResults || [])[0] as
+    | Record<string, unknown>
+    | undefined;
+  if (!result) {
+    return { student: null, error: null };
+  }
+
+  const student = normalizeStudent(
+    result.students as
+      | Record<string, unknown>
+      | Array<Record<string, unknown>>
+      | null
+      | undefined,
+  );
+  const sid = String(result.id || "");
+
+  const { data: subjectResults, error: subError } = await supabase
+    .from("examination_subject_result")
+    .select("*")
+    .eq("student_result_id", sid);
+
+  const subjects: ExaminationSubjectResultSnapshot[] = [];
+  if (!subError && subjectResults) {
+    for (const sr of subjectResults as Array<Record<string, unknown>>) {
+      const isAbsent = Boolean(sr.is_absent);
+      const obtainedMarks =
+        sr.obtained_marks === null || sr.obtained_marks === undefined
+          ? null
+          : Number(sr.obtained_marks);
+      subjects.push({
+        id: String(sr.id || ""),
+        examination_subject_id: String(sr.examination_subject_id || ""),
+        subject_name: (sr.subject_name as string) || null,
+        maximum_marks: Number(sr.maximum_marks) || 0,
+        passing_marks: Number(sr.passing_marks) || 0,
+        obtained_marks: obtainedMarks,
+        is_absent: isAbsent,
+        percentage:
+          sr.percentage === null || sr.percentage === undefined
+            ? null
+            : Number(sr.percentage),
+        result_status: isAbsent
+          ? "ABSENT"
+          : obtainedMarks === null
+            ? "PENDING"
+            : obtainedMarks >= Number(sr.passing_marks || 0)
+              ? "PASS"
+              : "FAIL",
+        grade: (sr.grade as string) || null,
+        grade_point:
+          sr.grade_point === null || sr.grade_point === undefined
+            ? null
+            : Number(sr.grade_point),
+      });
+    }
+  }
+
   return {
-    examinations: ((data || []) as Array<Record<string, unknown>>).map((s) => {
-      const exams =
-        (s.examinations as Array<{ title: string; examination_type: string }> |
-          null) ?? null;
-      const exam = exams?.[0];
-      const classes =
-        (s.classes as Array<{ name: string }> | null) ?? null;
-      const sections =
-        (s.sections as Array<{ name: string }> | null) ?? null;
-      const sessions =
-        (s.academic_sessions as Array<{ name: string }> | null) ?? null;
-      return {
-        id: String(s.id),
-        title: exam?.title || "",
-        examination_type: exam?.examination_type || "",
-        academic_session_id: String(s.academic_session_id || ""),
-        session_name: sessions?.[0]?.name || null,
-        class_id: String(s.class_id || ""),
-        class_name: classes?.[0]?.name || null,
-        section_id: String(s.section_id || ""),
-        section_name: sections?.[0]?.name || null,
-        published_at: String(s.published_at || ""),
-      };
-    }),
+    student: {
+      id: sid,
+      student_name:
+        student && typeof student.first_name === "string"
+          ? `${student.first_name} ${student.last_name || ""}`.trim()
+          : null,
+      roll_number: student ? (student.roll_number as string | null) : null,
+      admission_number: student
+        ? (student.admission_number as string | null)
+        : null,
+      examination_title,
+      class_name,
+      section_name,
+      session_name,
+      subject_results: subjects,
+      total_obtained_marks: Number(result.total_obtained_marks) || 0,
+      total_maximum_marks: Number(result.total_maximum_marks) || 0,
+      overall_percentage:
+        result.overall_percentage === null ||
+        result.overall_percentage === undefined
+          ? null
+          : Number(result.overall_percentage),
+      overall_result_status: String(result.overall_result_status || ""),
+      total_passed_subjects: Number(result.total_passed_subjects) || 0,
+      total_failed_subjects: Number(result.total_failed_subjects) || 0,
+      total_absent_subjects: Number(result.total_absent_subjects) || 0,
+      total_pending_subjects: Number(result.total_pending_subjects) || 0,
+      total_subjects: Number(result.total_subjects) || 0,
+      published_at,
+    },
     error: null,
   };
 }

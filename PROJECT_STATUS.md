@@ -1163,3 +1163,60 @@ pm run build succeeds.
 
 **Not yet pushed** — awaiting owner confirmation before git push.
 
+
+---
+
+### Public Results Page: column error fix (2026-12-17)
+
+**Bug:** https://ghs82-6r.vercel.app/results (public, no login) returned error:
+column examination_result_snapshot.examination_title does not exist.
+
+**Root cause:** examination_result_snapshot table only stores FK columns
+(examination_id, class_id, section_id, cademic_session_id), not
+denormalized display columns. getPublishedResultsPublic and
+getPublishedExaminationsPublic in pp/(dashboard)/actions/results/public.ts
+were selecting examination_title, examination_type, class_name,
+section_name, session_name directly from the snapshot table.
+
+**Fix:** Use Supabase embeds to join examinations, classes, sections,
+and cademic_sessions, then read display names from the embedded arrays
+in both getPublishedResultsPublic and getPublishedExaminationsPublic.
+
+**Verification:** 
+px tsc --noEmit clean; ESLint 0 errors; 
+pm run build
+succeeds. Pushed as commit 444b6fd to main; Vercel auto-deploys.
+
+
+---
+
+### Public Results Landing Page Redesign + Public Read RLS (2026-12-17)
+
+**Bug:** /results (public, no login) returned permission denied for table examination_subjects and earlier column examination_result_snapshot.examination_title does not exist.
+
+**Root cause:** The examination_result_snapshot table only stores FK columns, not denormalized display names. RLS policies + table grants existed only for uthenticated/service_role, not non, so the public page (no session → anon role) was denied SELECT.
+
+**Fix:**
+
+1. **Migration supabase/migrations/029_public_results_read.sql (applied remotely):** Grants SELECT to non on the result/lookup tables and adds RLS policies allowing public read of published snapshots + related lookup rows (examinations, classes, sections, academic_sessions, subjects). RLS preserved; anon limited to SELECT of published data only.
+
+2. **pp/(dashboard)/actions/results/public.ts (rewritten):** Cascading public query functions:
+   - getPublishedSessionsPublic() — sessions with published results
+   - getPublishedExaminationsForSession(sessionId) — exams for a session
+   - getClassesForExamination(examId) — classes with published snapshots
+   - getSectionsForClassAndExam(examId, classId) — sections
+   - getStudentsForSectionAndExam(examId, classId, sectionId) — students + summary
+   - getStudentResultPublic(snapshot_id, student_result_id) — full result card
+   - Removed direct selection of non-existent snapshot columns; uses embeds + 
+ormalizeStudent helper.
+
+3. **pp/results/page.tsx (redesigned, client component):** Cascading flow:
+   Session → Examination → Class → Section → Student (roll no) → Result card.
+   Shows school name from settings, Admin/Teacher login link, result card with subject table (max/pass/obtained/%/grade/status), totals, and overall badge.
+
+**Verification:** 
+px tsc --noEmit clean; ESLint 0 errors; 
+pm run build succeeds.
+
+**Not yet pushed** — awaiting owner confirmation before git push.
+
