@@ -210,18 +210,28 @@ export async function getStudentsForMarkEntry({
      .select("id, roll_number, first_name, last_name, father_name, sis_student_id, class_id, section_id, academic_session_id")
      .eq("class_id", examSubject.class_id)
      .eq("academic_session_id", academicSessionId)
-     .eq("status", "ACTIVE")
-     .order("roll_number");
+.eq("status", "ACTIVE");
 
-   if (sectionId) {
+    if (sectionId) {
      studentQuery = studentQuery.eq("section_id", sectionId);
    }
 
-   const { data: students, error: studentError } = await studentQuery;
+const { data: students, error: studentError } = await studentQuery;
 
-   if (studentError) {
-     return { students: [], error: studentError.message };
-   }
+    if (studentError) {
+      return { students: [], error: studentError.message };
+    }
+
+    // Helper: numeric-aware roll number comparison (nulls last)
+    const compareRollNumbers = (a: string | null | undefined, b: string | null | undefined): number => {
+      if (!a && !b) return 0;
+      if (!a) return 1;
+      if (!b) return -1;
+      const na = parseInt(a, 10);
+      const nb = parseInt(b, 10);
+      if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+    };
 
    // Filter students by effective subject eligibility
    // Effective subjects = class subjects + student ADD - student EXCLUDE
@@ -252,20 +262,30 @@ export async function getStudentsForMarkEntry({
      assignmentMap.set(String(r.student_id), String(r.assignment_type));
    });
 
-   // Filter: student is eligible if:
-   // - class has subject AND student doesn't have EXCLUDE for it, OR
-   // - student has ADD for it
-   const eligibleStudents = (students || []).filter((s) => {
-     const st = s as Record<string, unknown>;
-     const sid = String(st.id);
-     const assignmentType = assignmentMap.get(sid);
-     if (assignmentType === "EXCLUDE") return false;
-     if (assignmentType === "ADD") return true;
-     // No student-specific assignment - eligible only if class has the subject
-     return classHasSubject;
-   });
+// Filter: student is eligible if:
+    // - class has subject AND student doesn't have EXCLUDE for it, OR
+    // - student has ADD for it
+    const eligibleStudents = (students || []).filter((s) => {
+      const st = s as Record<string, unknown>;
+      const sid = String(st.id);
+      const assignmentType = assignmentMap.get(sid);
+      if (assignmentType === "EXCLUDE") return false;
+      if (assignmentType === "ADD") return true;
+      // No student-specific assignment - eligible only if class has the subject
+      return classHasSubject;
+    });
 
-   const marksMap = new Map<string, { obtained_marks: number | null; is_absent: boolean }>();
+    // Sort eligible students by roll number ascending (numeric-aware)
+    eligibleStudents.sort((a, b) => {
+      const stA = a as Record<string, unknown>;
+      const stB = b as Record<string, unknown>;
+      return compareRollNumbers(
+        (stA.roll_number as string | null) || null,
+        (stB.roll_number as string | null) || null
+      );
+    });
+
+    const marksMap = new Map<string, { obtained_marks: number | null; is_absent: boolean }>();
    if (eligibleStudents.length > 0) {
      const eligibleStudentIds = eligibleStudents.map((s) => (s as Record<string, unknown>).id as string);
      const { data: marks, error: marksError } = await supabase
