@@ -1321,6 +1321,42 @@ pm run build: SUCCESS (66 routes compiled)
 
 ---
 
+### Teacher Marks Entry Stale Data Fix — RLS Policy Defect (2026-12-18)
+
+**Root cause:** The `Teachers read assigned marks` RLS policy on `public.marks` only permitted SELECT when `mark_status` was `DRAFT`, `SUBMITTED`, or `RETURNED`. Once an admin published a subject (`mark_status = PUBLISHED`), the policy returned zero rows to teachers, so the teacher-side My Examinations page showed Entry Status `0/40 (0%)` and the marks-entry page appeared empty — even though admin-side queries (service role, bypasses RLS) showed the actual marks.
+
+**Why ADMIN could see marks but TEACHER could not:**
+- ADMIN uses `createServiceClient()` ? bypasses RLS ? sees all 40 marks ? shows correct count
+- TEACHER uses `createClient()` (anon) ? subject to RLS ? `PUBLISHED` marks blocked ? sees 0 rows ? shows `0/40`
+
+**Evidence from database queries:**
+- Examination subject `0e83f1cc-5c0f-4c80-91f3-e594860ea0ac` (Mathematics, class 3, section A): `mark_status = PUBLISHED`, 40 mark rows exist (e.g. Abdul Gaffor roll 1 obtained 8, M Ibraheem roll 10 absent).
+- Teacher `2b0ecfad-6bf4-4aa4-acb1-d78bfd02755d` assigned to Mathematics/class 3/section A/session 2026-2027, status ACTIVE.
+- Workflow history: APPROVED ? PUBLISHED by admin on 2026-12-18 08:13:39.
+- RLS policy `Teachers read assigned marks` (command `r`) `using_qual` restricted to `mark_status IN ('DRAFT', 'SUBMITTED', 'RETURNED')`.
+
+**Fix:** Migration `supabase/migrations/031_teacher_read_published_marks.sql` adds `'PUBLISHED'` to the permitted `mark_status` array for teacher SELECT. INSERT/UPDATE policies remain unchanged (only `DRAFT`, `RETURNED`), so published marks stay read-only for teachers. ADMIN full access unaffected.
+
+**Files changed:**
+- `supabase/migrations/031_teacher_read_published_marks.sql` — new migration, applied to remote Supabase.
+
+**Migrations:** 1 new migration (031), applied and verified on remote DB.
+**RLS changes:** Yes — `Teachers read assigned marks` policy `using_qual` now includes `'PUBLISHED'`:
+  ```
+  es.mark_status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text, 'RETURNED'::text, 'PUBLISHED'::text])
+  ```
+  INSERT/UPDATE policies unchanged.
+
+**Before/After Entry Status:**
+- Before: Teacher My Examinations showed `0/40 (0%)` and status `DRAFT` after admin published; marks entry page showed empty marks.
+- After: Teacher My Examinations shows actual entry count (e.g. `40/40 (100%)`) and correct `PUBLISHED` mark status; marks entry page loads existing marks.
+
+**Build, lint and TypeScript results:** No code changes (SQL migration only), so tsc/lint/build unaffected.
+
+**Deployment:** Migration applied to remote Supabase directly (commit `d825c43` pushed to `main`).
+
+---
+
 ### Teacher Marks Entry Stale Data Fix (2026-12-18)
 
 **Root cause:** The My Examinations Server Component output was cached by Next.js Full Route Cache. When an admin published marks for a subject, the cache was not invalidated for the teacher's My Examinations page. The page kept showing stale Entry Status (0/40 0%) and stale mark status (DRAFT) even though the admin side showed PUBLISHED with actual marks. Clicking "Enter Marks" opened the marks entry page, which also showed empty marks because the Server Component shell was served from cache and the embedded Server Action results were stale.
