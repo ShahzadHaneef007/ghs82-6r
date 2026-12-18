@@ -1,7 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
-import { revalidatePath } from "next/cache";
+import { revalidatePath, unstable_noStore as noStore } from "next/cache";
 
 export interface MarkEntryRow {
   id: string;
@@ -151,6 +151,7 @@ export async function getStudentsForMarkEntry({
     subject_name: string | null;
   } | null;
 }> {
+  noStore();
   const supabase = createClient();
 
   if (!supabase) {
@@ -566,6 +567,7 @@ export async function getMarksSummary({
   marksPending: number;
   error: string | null;
 }> {
+  noStore();
   const supabase = createClient();
 
   if (!supabase) {
@@ -1315,6 +1317,7 @@ export async function getMarksWorkflowStatus({
   }>;
   error: string | null;
 }> {
+  noStore();
   const supabase = createClient();
 
   if (!supabase) {
