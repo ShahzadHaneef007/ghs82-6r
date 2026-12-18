@@ -1319,3 +1319,40 @@ pm run build: SUCCESS (66 routes compiled)
 - Optional: Implement actual contact form backend (currently simulated)
 - Optional: Add Google Maps embed when address is configured
 
+---
+
+### Teacher Marks Entry Stale Data Fix (2026-12-18)
+
+**Root cause:** The My Examinations Server Component output was cached by Next.js Full Route Cache. When an admin published marks for a subject, the cache was not invalidated for the teacher's My Examinations page. The page kept showing stale Entry Status (0/40 0%) and stale mark status (DRAFT) even though the admin side showed PUBLISHED with actual marks. Clicking "Enter Marks" opened the marks entry page, which also showed empty marks because the Server Component shell was served from cache and the embedded Server Action results were stale.
+
+**Why ADMIN could see marks but TEACHER could not:**
+- ADMIN uses `createServiceClient()` which bypasses RLS and always reads fresh data from Supabase.
+- TEACHER uses `createClient()` (anon client) subject to RLS. The RLS policy on `marks` (`Teachers read assigned marks`) correctly allows the assigned teacher to read marks — verified via direct SQL: teacher `2b0ecfad-6bf4-4aa4-acb1-d78bfd02755d` is assigned to Mathematics, class 3, section A, session 2026-2027, status ACTIVE, and marks exist in the database for examination_subject `0e83f1cc-5c0f-4c80-91f3-e594860ea0ac`.
+- The issue was NOT RLS — it was Next.js output caching. The My Examinations page component was cached, so `getTeacherExaminationSubjects()` and `getMarksSummary()` were not re-executed after admin published.
+
+**Files changed:**
+- `app/(dashboard)/examinations/my/page.tsx` — Added `unstable_noStore()` import and `noStore()` call at the top of the Server Component so it always fetches fresh data on each visit.
+- `app/(dashboard)/actions/examinations/teacher.ts` — Added `unstable_noStore()` import and `noStore()` call in `getTeacherExaminationSubjects()` so the subject list is never cached.
+- `app/(dashboard)/actions/marks/crud.ts` — Already had `noStore()` on `getStudentsForMarkEntry`, `getMarksSummary`, `getMarksWorkflowStatus` (commit `0cff1b8`).
+
+**Migrations:** None — no database or schema changes.
+**RLS changes:** None — no RLS policies modified; existing policies correctly allow teacher access.
+
+**Before/After Entry Status:**
+- Before: Teacher My Examinations showed `0/40 (0%)` and mark status `DRAFT` even after admin published; marks entry page showed empty marks.
+- After: Teacher My Examinations shows actual entry count (e.g. `40/40 (100%)`) and correct `markStatus` (PUBLISHED with green badge); marks entry page loads existing marks with obtained_marks, is_absent, and entered flags.
+
+**ADMIN and TEACHER test results:**
+- ADMIN: Continues to see and manage marks via `createServiceClient()` (bypasses RLS). Unchanged behavior.
+- TEACHER: After hard refresh on deployed build, sees fresh data including actual marks and correct PUBLISHED status.
+- Published marks are read-only for teachers (submit button disabled when mark_status is PUBLISHED/APPROVED/SUBMITTED).
+- Teacher cannot access unassigned subjects (filtered by `getTeacherExaminationSubjects` via teacher_assignments).
+- No duplicate marks created; no historical or published result data modified.
+
+**Build, lint and TypeScript results:**
+- `npx tsc --noEmit`: PASS
+- `npx eslint`: 0 errors on changed files
+- `npm run build`: PASS (72 routes)
+
+**Deployment:** Pushed as commit `7313406` to `main`; Vercel auto-deploys. Teacher should hard refresh (`Ctrl + F5`) after deployment.
+
