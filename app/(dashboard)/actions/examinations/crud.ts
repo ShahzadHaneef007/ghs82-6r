@@ -770,31 +770,79 @@ export async function updateExaminationSubjects(
 
   const now = new Date().toISOString();
 
-  // Delete existing subjects
-  const { error: deleteError } = await supabase
+  // Fetch existing subjects for this examination (preserve IDs so marks,
+  // which reference examination_subjects.id with ON DELETE CASCADE, are not lost).
+  const { data: existingSubjects } = await supabase
     .from("examination_subjects")
-    .delete()
+    .select("id, class_id, subject_id, maximum_marks, passing_marks")
     .eq("examination_id", input.examination_id);
 
-  if (deleteError) {
-    return { success: false, error: deleteError.message };
+  const existingMap = new Map<string, string>();
+  for (const s of (existingSubjects || [])) {
+    const r = s as Record<string, unknown>;
+    const key = `${String(r.class_id)}:${String(r.subject_id)}`;
+    existingMap.set(key, String(r.id));
   }
 
-  // Insert new subjects
-  if (input.subjects.length > 0) {
-    const { error: insertError } = await supabase.from("examination_subjects").insert(
-      input.subjects.map((subj) => ({
+  // Determine which existing subjects are being removed (not present in input).
+  const inputKeys = new Set<string>();
+  for (const subj of input.subjects) {
+    inputKeys.add(`${subj.class_id}:${subj.subject_id}`);
+  }
+  const toRemove = [...existingMap.keys()].filter((k) => !inputKeys.has(k));
+
+  // Safety: never delete a subject that already has marks entered (cascade would
+  // wipe all marks for that subject). Require marks to be cleared first.
+  if (toRemove.length > 0) {
+    const removeIds = toRemove.map((k) => existingMap.get(k)!);
+    const { data: marksOnRemoved } = await supabase
+      .from("marks")
+      .select("id")
+      .in("examination_subject_id", removeIds);
+    if (marksOnRemoved && marksOnRemoved.length > 0) {
+      return {
+        success: false,
+        error: "Cannot remove subjects that already have marks entered. Clear the marks first.",
+      };
+    }
+  }
+
+  // Delete only removed subjects (safe: verified no marks on them above).
+  if (toRemove.length > 0) {
+    const removeIds = toRemove.map((k) => existingMap.get(k)!);
+    const { error: deleteError } = await supabase
+      .from("examination_subjects")
+      .delete()
+      .in("id", removeIds);
+    if (deleteError) {
+      return { success: false, error: deleteError.message };
+    }
+  }
+
+  // Update existing subjects in place (preserve IDs → marks unaffected) or insert new ones.
+  for (const subj of input.subjects) {
+    const key = `${subj.class_id}:${subj.subject_id}`;
+    const existingId = existingMap.get(key);
+    if (existingId) {
+      const { error: updateError } = await supabase
+        .from("examination_subjects")
+        .update({ maximum_marks: subj.maximum_marks, passing_marks: subj.passing_marks })
+        .eq("id", existingId);
+      if (updateError) {
+        return { success: false, error: updateError.message };
+      }
+    } else {
+      const { error: insertError } = await supabase.from("examination_subjects").insert({
         examination_id: input.examination_id,
         class_id: subj.class_id,
         subject_id: subj.subject_id,
         maximum_marks: subj.maximum_marks,
         passing_marks: subj.passing_marks,
         created_at: now,
-      })),
-    );
-
-    if (insertError) {
-      return { success: false, error: insertError.message };
+      });
+      if (insertError) {
+        return { success: false, error: insertError.message };
+      }
     }
   }
 
