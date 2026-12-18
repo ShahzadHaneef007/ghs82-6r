@@ -2,6 +2,7 @@
 
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/check-admin";
+import { unstable_noStore as noStore } from "next/cache";
 
 export interface TeacherExaminationSubject {
   id: string;
@@ -149,6 +150,7 @@ export async function getTeacherExaminationSubjects({
   subjects: TeacherExaminationSubject[];
   error: string | null;
 }> {
+  noStore();
   const { supabase } = await requireAuth();
   const user = await getCurrentUser();
   if (!user) {

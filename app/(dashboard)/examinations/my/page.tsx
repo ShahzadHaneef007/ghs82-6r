@@ -9,6 +9,7 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/check-admin";
 import { getTeacherExaminationSubjects } from "@/app/(dashboard)/actions/examinations/teacher";
@@ -60,6 +61,7 @@ export default async function MyExaminationsPage({
 }: {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  noStore();
   const user = await getCurrentUser();
   const params = await searchParams;
   const sessionFilter = typeof params?.session === "string" ? params.session : "";
