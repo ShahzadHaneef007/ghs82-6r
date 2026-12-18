@@ -35,6 +35,7 @@ interface SubjectWithStatus {
   maximum_marks: number;
   passing_marks: number;
   status: "DRAFT" | "PUBLISHED" | "CLOSED";
+  markStatus: string;
   start_date: string | null;
   end_date: string | null;
   totalStudents: number;
@@ -198,13 +199,17 @@ export default async function MyExaminationsPage({
                         </td>
                         <td className="py-3">
                           <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                            s.status === "PUBLISHED"
+                            s.markStatus === "PUBLISHED"
                               ? "border-green-100 text-green-800 bg-green-100"
-                              : s.status === "CLOSED"
-                                ? "border-red-100 text-red-800 bg-red-100"
-                                : "border-amber-100 text-amber-800 bg-amber-100"
+                              : s.markStatus === "APPROVED"
+                                ? "border-blue-100 text-blue-800 bg-blue-100"
+                                : s.markStatus === "RETURNED"
+                                  ? "border-orange-100 text-orange-800 bg-orange-100"
+                                  : s.markStatus === "SUBMITTED"
+                                    ? "border-purple-100 text-purple-800 bg-purple-100"
+                                    : "border-amber-100 text-amber-800 bg-amber-100"
                           }`}>
-                            {s.status}
+                            {s.markStatus}
                           </span>
                         </td>
                         <td className="py-3">

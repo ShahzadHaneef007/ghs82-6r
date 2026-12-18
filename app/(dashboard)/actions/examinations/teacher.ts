@@ -19,6 +19,7 @@ export interface TeacherExaminationSubject {
   maximum_marks: number;
   passing_marks: number;
   status: "DRAFT" | "PUBLISHED" | "CLOSED";
+  markStatus: string;
   start_date: string | null;
   end_date: string | null;
 }
@@ -164,6 +165,7 @@ export async function getTeacherExaminationSubjects({
       subject_id,
       maximum_marks,
       passing_marks,
+      mark_status,
       created_at,
       examinations!examination_subjects_examination_id_fkey (
         id,
@@ -249,6 +251,7 @@ export async function getTeacherExaminationSubjects({
 
     const classes = row.classes as RawRow | null;
     const subjectsRel = row.subjects as RawRow | null;
+    const markStatus = str(row, "mark_status") || "DRAFT";
 
     const classId = str(row, "class_id") || "";
     const subjectId = str(row, "subject_id") || "";
@@ -284,6 +287,7 @@ export async function getTeacherExaminationSubjects({
       maximum_marks: num(row, "maximum_marks"),
       passing_marks: num(row, "passing_marks"),
       status: (str(examinations, "status") || "DRAFT") as TeacherExaminationSubject["status"],
+      markStatus,
       start_date: str(examinations, "start_date"),
       end_date: str(examinations, "end_date"),
     });
