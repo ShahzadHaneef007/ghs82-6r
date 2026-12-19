@@ -10,6 +10,8 @@ import Link from "next/link";
 import { getExaminationById } from "@/app/(dashboard)/actions/examinations/crud";
 import { getAdminId } from "@/lib/auth/check-admin";
 import { ExaminationStatusActions } from "./ExaminationStatusActions";
+import ExaminationCsvActions from "./ExaminationCsvActions";
+import ExaminationSubjectsFilter from "./ExaminationSubjectsFilter";
 
 export default async function ExaminationViewPage({
   params,
@@ -121,28 +123,21 @@ export default async function ExaminationViewPage({
             )}
           </CardContent>
         </Card>
-        <Card>
-          <CardHeader>
-            <CardTitle>Subjects</CardTitle>
-            <CardDescription>
-              {examination.subjects.length} subject entries
-            </CardDescription>
-          </CardHeader>
-          <CardContent>
-            {examination.subjects.length === 0 ? (
-              <p className="text-sm text-muted-foreground">No subjects assigned</p>
-            ) : (
-              <ul className="text-sm space-y-1">
-                {examination.subjects.map((s) => (
-                  <li key={s.id}>
-                    {s.subject_name} ({s.class_name}) - Max: {s.maximum_marks}, Pass: {s.passing_marks}
-                  </li>
-                ))}
-              </ul>
-            )}
-          </CardContent>
-        </Card>
+        <ExaminationSubjectsFilter
+          classes={examination.classes}
+          subjects={examination.subjects}
+        />
       </div>
+
+      {isAdmin && (
+        <ExaminationCsvActions
+          examinationId={examination.id}
+          examinationTitle={examination.title}
+          canExport
+          canImport={examination.status === "DRAFT"}
+          exportMode="template"
+        />
+      )}
 
       <Card>
         <CardHeader>

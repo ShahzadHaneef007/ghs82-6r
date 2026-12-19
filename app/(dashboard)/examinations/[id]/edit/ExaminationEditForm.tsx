@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2 } from "lucide-react";
 import { updateExamination, updateExaminationClasses, updateExaminationSubjects } from "@/app/(dashboard)/actions/examinations/crud";
+import ExaminationCsvActions from "../ExaminationCsvActions";
 
 interface Option {
   value: string;
@@ -367,6 +368,17 @@ export default function ExaminationEditForm({
       </div>
 
       {isDraft && (
+        <ExaminationCsvActions
+          examinationId={examination.id}
+          examinationTitle={examination.title}
+          canExport
+          canImport
+          exportMode="full"
+          redirectAfterImport
+        />
+      )}
+
+      {isDraft && (
         <>
           <div className="space-y-2">
             <Label>Participating Classes &amp; Subjects</Label>
@@ -398,10 +410,46 @@ export default function ExaminationEditForm({
                     <Select
                       value={cls.class_id}
                       onValueChange={(val) => {
+                        const classSections = sections.filter(
+                          (section) => section.class_id === val,
+                        );
+                        const nextSection =
+                          classSections.find(
+                            (section) => section.value === cls.section_id,
+                          ) || classSections[0];
+
+                        if (!nextSection) {
+                          updateClassField(classIndex, "class_id", val);
+                          updateClassField(classIndex, "section_id", "");
+                          updateClassField(classIndex, "section_name", "");
+                          updateClassField(classIndex, "subjects", []);
+                          return;
+                        }
+
                         updateClassField(classIndex, "class_id", val);
-                        updateClassField(classIndex, "section_id", "");
-                        updateClassField(classIndex, "section_name", "");
-                        updateClassField(classIndex, "subjects", []);
+                        updateClassField(classIndex, "section_id", nextSection.value);
+                        updateClassField(
+                          classIndex,
+                          "section_name",
+                          nextSection.label,
+                        );
+                        updateClassField(
+                          classIndex,
+                          "subjects",
+                          examination.subjects
+                            .filter(
+                              (subject) =>
+                                subject.class_id === val &&
+                                subject.section_id === nextSection.value,
+                            )
+                            .map((subject) => ({
+                              subject_id: subject.subject_id,
+                              section_id: subject.section_id,
+                              subject_name: subject.subject_name || "",
+                              maximum_marks: subject.maximum_marks,
+                              passing_marks: subject.passing_marks,
+                            })),
+                        );
                       }}
                       disabled={!isDraft}
                     >
