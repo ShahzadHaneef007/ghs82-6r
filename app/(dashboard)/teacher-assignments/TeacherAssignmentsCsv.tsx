@@ -88,18 +88,16 @@ export default function TeacherAssignmentsCsv() {
       </CardHeader>
       <CardContent className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
-          <a
-            href="/api/teacher-assignments/template"
-            className="btn btn-outline"
-          >
-            Download Template
-          </a>
-          <a
-            href="/api/teacher-assignments/export"
-            className="btn btn-outline"
-          >
-            Download Export (existing data)
-          </a>
+          <Button variant="outline" asChild>
+            <a href="/api/teacher-assignments/template">
+              Download Template
+            </a>
+          </Button>
+          <Button variant="outline" asChild>
+            <a href="/api/teacher-assignments/export">
+              Download Export (existing data)
+            </a>
+          </Button>
 
           <div className="flex-1">
             <label className="mb-1 block text-sm font-medium" htmlFor="csv-file">
