@@ -7,18 +7,6 @@ export interface TeacherAssignmentCsvRow {
   section: string;
   subject: string;
   academic_session: string;
-  created?: string;
-  actions?: string;
-}
-
-export interface TeacherAssignmentExportRow {
-  teacher: string;
-  class: string;
-  section: string;
-  subject: string;
-  academic_session: string;
-  created: string;
-  actions: string;
 }
 
 export interface CsvIssue {
@@ -41,16 +29,6 @@ const REQUIRED_HEADERS = [
   "section",
   "subject",
   "academic_session",
-] as const;
-
-const EXPORT_HEADERS = [
-  "Teacher",
-  "Class",
-  "Section",
-  "Subject",
-  "Academic Session",
-  "Created",
-  "Actions",
 ] as const;
 
 function normalizeHeader(header: string): string {
@@ -152,14 +130,16 @@ export function parseTeacherAssignmentsCsv(
     const teacher = get(teacherIndex);
     const className = get(classIndex);
     const sectionName = get(sectionIndex);
-    const subjectName = get(subjectIndex);
+    let subjectName = get(subjectIndex);
+    if (subjectName === "-" || subjectName === "") {
+      subjectName = "";
+    }
     const sessionName = get(sessionIndex);
     const rowErrors: string[] = [];
 
     if (teacher === "") rowErrors.push("Teacher is required.");
     if (className === "") rowErrors.push("Class is required.");
     if (sectionName === "") rowErrors.push("Section is required.");
-    if (subjectName === "") rowErrors.push("Subject is required.");
     if (sessionName === "") rowErrors.push("Academic session is required.");
 
     if (rowErrors.length === 0) {
@@ -230,26 +210,24 @@ export function buildTeacherAssignmentsTemplateCsv(): string {
 }
 
 export function buildTeacherAssignmentsExportCsv(
-  rows: TeacherAssignmentExportRow[],
+  rows: TeacherAssignmentCsvRow[],
   blankRows: number = 5,
 ): string {
-  const lines: string[] = [EXPORT_HEADERS.join(",")];
+  const lines: string[] = [REQUIRED_HEADERS.join(",")];
 
   for (const row of rows) {
     const values = [
       row.teacher,
       row.class,
       row.section,
-      row.subject,
+      row.subject === "" ? "-" : row.subject,
       row.academic_session,
-      row.created,
-      row.actions,
     ];
     lines.push(values.map(escapeCsvValue).join(","));
   }
 
   for (let index = 0; index < blankRows; index += 1) {
-    lines.push(EXPORT_HEADERS.map(() => "").join(","));
+    lines.push(REQUIRED_HEADERS.map(() => "").join(","));
   }
 
   return `${lines.join("\r\n")}\r\n`;

@@ -2,17 +2,8 @@ import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
   buildTeacherAssignmentsExportCsv,
-  type TeacherAssignmentExportRow,
+  type TeacherAssignmentCsvRow,
 } from "@/lib/teacher-assignments/teacherAssignmentsCsv";
-
-function formatDate(value: string | null): string {
-  if (!value) return "";
-  try {
-    return new Date(value).toLocaleDateString();
-  } catch {
-    return value;
-  }
-}
 
 export async function GET(): Promise<NextResponse> {
   try {
@@ -67,21 +58,18 @@ export async function GET(): Promise<NextResponse> {
       );
     }
 
-    const csvRows: TeacherAssignmentExportRow[] = ((rows || []) as Array<{
+    const csvRows: TeacherAssignmentCsvRow[] = ((rows || []) as Array<{
       profiles?: Array<{ full_name: string | null }> | null;
       classes?: Array<{ name: string | null }> | null;
       sections?: Array<{ name: string | null }> | null;
       subjects?: Array<{ name: string | null }> | null;
       academic_sessions?: Array<{ name: string | null }> | null;
-      created_at?: string | null;
     }>).map((row) => ({
       teacher: row.profiles?.[0]?.full_name ?? "",
       class: row.classes?.[0]?.name ?? "",
       section: row.sections?.[0]?.name ?? "",
       subject: row.subjects?.[0]?.name ?? "",
       academic_session: row.academic_sessions?.[0]?.name ?? "",
-      created: formatDate(row.created_at ?? null),
-      actions: "",
     }));
 
     const csv = buildTeacherAssignmentsExportCsv(csvRows, 5);
