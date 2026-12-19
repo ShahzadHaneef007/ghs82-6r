@@ -432,6 +432,13 @@ export default function MarksEntryPage() {
           >
             <Button variant="outline">Import Marks from CSV</Button>
           </Link>
+          <Link
+            href={`/api/marks/import/template?examinationSubjectId=${encodeURIComponent(
+              examinationSubjectId,
+            )}`}
+          >
+            <Button variant="outline">Download Template</Button>
+          </Link>
           {workflowStatus.mark_status === null || workflowStatus.mark_status === "DRAFT" || workflowStatus.mark_status === "RETURNED" ? (
             <>
               <Button

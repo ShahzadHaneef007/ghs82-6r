@@ -15,6 +15,7 @@ import type { MarksCsvSubjectScope } from "@/lib/marks/marksCsvContext";
 interface MarksCsvImporterProps {
   examinationSubjectId?: string;
   scope?: MarksCsvSubjectScope | null;
+  templateHref?: string;
 }
 
 interface PreviewResponse {
@@ -48,6 +49,7 @@ function rowMessages(row: MarksCsvRowIssue): string[] {
 export default function MarksCsvImporter({
   examinationSubjectId,
   scope,
+  templateHref,
 }: MarksCsvImporterProps) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
@@ -201,6 +203,11 @@ export default function MarksCsvImporter({
             <Button variant="outline" asChild>
               <a href="/sample-marks.csv">Download sample</a>
             </Button>
+            {templateHref && (
+              <Button variant="outline" asChild>
+                <a href={templateHref}>Download Template</a>
+              </Button>
+            )}
           </div>
 
           {error && (

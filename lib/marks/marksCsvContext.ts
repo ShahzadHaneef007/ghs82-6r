@@ -131,6 +131,7 @@ function asStringOrNull(value: unknown): string | null {
 
 export interface MarksCsvSubjectScope {
   examinationSubjectId: string;
+  session: { id: string; name: string };
   examination: { id: string; title: string; type: string; status: string };
   class: { id: string; name: string };
   section: { id: string; name: string };
@@ -155,6 +156,7 @@ export async function resolveMarksCsvSubjectScope(params: {
       subject_id,
       examinations!examination_subjects_examination_id_fkey (
         id,
+        academic_session_id,
         title,
         examination_type,
         status,
@@ -197,6 +199,10 @@ export async function resolveMarksCsvSubjectScope(params: {
     ok: true,
     scope: {
       examinationSubjectId: asString(record.id),
+      session: {
+        id: asString(exam.academic_session_id),
+        name: asString(asRecord(exam.academic_sessions).name),
+      },
       examination: {
         id: examinationId,
         title: asString(exam.title),

@@ -67,6 +67,13 @@ export default async function MarksImportPage({
         <MarksCsvImporter
           examinationSubjectId={examinationSubjectId ?? undefined}
           scope={scope}
+          templateHref={
+            examinationSubjectId
+              ? `/api/marks/import/template?examinationSubjectId=${encodeURIComponent(
+                  examinationSubjectId,
+                )}`
+              : undefined
+          }
         />
       )}
     </div>

@@ -1,6 +1,7 @@
 import { describe, it } from "node:test";
 import assert from "node:assert/strict";
 import {
+  buildMarksCsvTemplate,
   buildMarksImportPlan,
   parseCsvBuffer,
   parseMarksCell,
@@ -144,6 +145,67 @@ describe("parseMarksCsv", () => {
     );
     assert.equal(result.parsed, null);
     assert.match(result.error || "", /different metadata/);
+  });
+});
+
+describe("buildMarksCsvTemplate", () => {
+  it("includes students and empty subject columns", () => {
+    const parsed = parse(buildMarksCsvTemplate(makeContext()));
+    assert.deepEqual(parsed.headers, [
+      "Academic Session",
+      "Exam / Term",
+      "Class",
+      "Section",
+      "Teacher Name",
+      "Roll Number",
+      "Student Name",
+      "Mathematics",
+      "English",
+      "Islamiat",
+    ]);
+    const rows = parsed.rows.slice(1);
+    assert.equal(rows.length, 3);
+    assert.equal(parsed.metadata.examTerm, "Mid Term");
+    assert.equal(parsed.metadata.className, "10");
+    assert.equal(parsed.metadata.sectionName, "Iqbal");
+    assert.equal(rows[0][5], "1");
+    assert.equal(rows[0][6], "Ali Khan");
+    for (const row of rows) {
+      assert.deepEqual(row.slice(7), ["", "", ""]);
+    }
+  });
+
+  it("filters subject columns to authorized subjects for teachers", () => {
+    const csv = buildMarksCsvTemplate(
+      makeContext({
+        isAdmin: false,
+        authorizedSubjectIds: ["sub-math", "sub-isl"],
+      }),
+    );
+    const parsed = parse(csv);
+    assert.deepEqual(parsed.headers.slice(7), ["Mathematics", "Islamiat"]);
+    assert.equal(parsed.rows.length, 4);
+  });
+
+  it("omits students without roll numbers", () => {
+    const base = makeContext();
+    const parsed = parse(
+      buildMarksCsvTemplate({
+        ...base,
+        students: [
+          ...base.students,
+          {
+            id: "stu-4",
+            rollNumber: null,
+            firstName: "No",
+            lastName: "Roll",
+            fatherName: null,
+            sisStudentId: null,
+          },
+        ],
+      }),
+    );
+    assert.equal(parsed.rows.length, 4);
   });
 });
 

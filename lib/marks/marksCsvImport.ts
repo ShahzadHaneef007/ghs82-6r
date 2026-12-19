@@ -693,3 +693,50 @@ export function buildMarksImportPlan(
     validMarks,
   };
 }
+
+function csvTemplateCell(value: string): string {
+  return /[",\r\n]/.test(value) ? `"${value.replace(/"/g, '""')}"` : value;
+}
+
+export function buildMarksCsvTemplate(
+  context: ResolvedMarksContext,
+  options: { teacherName?: string | null; subjectIds?: string[] } = {},
+): string {
+  const authorized = context.authorizedSubjectIds;
+  const selectedSubjectIds =
+    options.subjectIds ??
+    (context.isAdmin || !authorized ? null : authorized);
+  const subjects = selectedSubjectIds
+    ? context.subjects.filter((subject) =>
+        selectedSubjectIds.includes(subject.subjectId),
+      )
+    : context.subjects;
+
+  const headers = [
+    "Academic Session",
+    "Exam / Term",
+    "Class",
+    "Section",
+    "Teacher Name",
+    "Roll Number",
+    "Student Name",
+    ...subjects.map((subject) => subject.name),
+  ];
+
+  const rows = context.students
+    .filter((student) => Boolean(student.rollNumber))
+    .map((student) => [
+      context.session.name,
+      context.examination.title,
+      context.class.name,
+      context.section.name,
+      options.teacherName ?? "",
+      student.rollNumber ?? "",
+      `${student.firstName} ${student.lastName}`.trim(),
+      ...subjects.map(() => ""),
+    ]);
+
+  return [headers, ...rows]
+    .map((cells) => cells.map((cell) => csvTemplateCell(cell)).join(","))
+    .join("\n");
+}

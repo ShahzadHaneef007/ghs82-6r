@@ -233,6 +233,16 @@ export default async function MyExaminationsPage({
                               CSV
                             </Button>
                           </Link>
+                          <Link
+                            href={`/api/marks/import/template?examinationSubjectId=${encodeURIComponent(
+                              s.id,
+                            )}`}
+                            className="ml-2"
+                          >
+                            <Button size="sm" variant="ghost">
+                              Template
+                            </Button>
+                          </Link>
                         </td>
                       </tr>
                     );
