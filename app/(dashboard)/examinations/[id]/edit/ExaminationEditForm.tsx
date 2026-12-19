@@ -21,6 +21,7 @@ interface Option {
 
 interface SubjectInput {
   subject_id: string;
+  section_id: string;
   subject_name: string;
   maximum_marks: number;
   passing_marks: number;
@@ -67,6 +68,7 @@ interface ExaminationEditFormProps {
     }>;
     subjects: Array<{
       class_id: string;
+      section_id: string;
       subject_id: string;
       subject_name?: string | null;
       maximum_marks: number;
@@ -105,9 +107,10 @@ export default function ExaminationEditForm({
       section_id: c.section_id,
       section_name: c.section_name || "",
       subjects: examination.subjects
-        .filter((s) => s.class_id === c.class_id)
+        .filter((s) => s.class_id === c.class_id && s.section_id === c.section_id)
         .map((s) => ({
           subject_id: s.subject_id,
+          section_id: s.section_id,
           subject_name: s.subject_name || "",
           maximum_marks: s.maximum_marks,
           passing_marks: s.passing_marks,
@@ -131,7 +134,13 @@ export default function ExaminationEditForm({
               ...c,
               subjects: [
                 ...c.subjects,
-                { subject_id: "", subject_name: "", maximum_marks: 0, passing_marks: 0 },
+                {
+                  subject_id: "",
+                  section_id: c.section_id,
+                  subject_name: "",
+                  maximum_marks: 0,
+                  passing_marks: 0,
+                },
               ],
             }
           : c,
@@ -226,6 +235,7 @@ export default function ExaminationEditForm({
 
       const subjectsArray: Array<{
         class_id: string;
+        section_id: string;
         subject_id: string;
         maximum_marks: number;
         passing_marks: number;
@@ -235,6 +245,7 @@ export default function ExaminationEditForm({
         for (const subj of cls.subjects) {
           subjectsArray.push({
             class_id: cls.class_id,
+            section_id: cls.section_id,
             subject_id: subj.subject_id,
             maximum_marks: subj.maximum_marks,
             passing_marks: subj.passing_marks,
@@ -417,6 +428,23 @@ export default function ExaminationEditForm({
                           classIndex,
                           "section_name",
                           sectionOpt?.label || "",
+                        );
+                        updateClassField(
+                          classIndex,
+                          "subjects",
+                          examination.subjects
+                            .filter(
+                              (s) =>
+                                s.class_id === cls.class_id &&
+                                s.section_id === val,
+                            )
+                            .map((s) => ({
+                              subject_id: s.subject_id,
+                              section_id: s.section_id,
+                              subject_name: s.subject_name || "",
+                              maximum_marks: s.maximum_marks,
+                              passing_marks: s.passing_marks,
+                            })),
                         );
                       }}
                       disabled={!isDraft}

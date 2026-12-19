@@ -102,6 +102,7 @@ export async function getStudentsForMarkEntry({
       id,
       examination_id,
       class_id,
+      section_id,
       subject_id,
       maximum_marks,
       passing_marks,
@@ -111,7 +112,8 @@ export async function getStudentsForMarkEntry({
         academic_sessions!examinations_academic_session_id_fkey (name)
       ),
       subjects!examination_subjects_subject_id_fkey (name),
-      classes!examination_subjects_class_id_fkey (name)
+      classes!examination_subjects_class_id_fkey (name),
+      sections!examination_subjects_section_id_fkey (name)
     `)
     .eq("id", examinationSubjectId)
     .single();
@@ -132,133 +134,126 @@ export async function getStudentsForMarkEntry({
   }
 
   const academicSessionId = examinationData.academic_session_id;
-  const { data: examClassData } = await supabase
-    .from("examination_classes")
-    .select("section_id, sections!examination_classes_section_id_fkey (name)")
-    .eq("examination_id", examSubject.examination_id)
+  const sectionId = String((examSubject as Record<string, unknown>).section_id || "") || null;
+
+  // Get all students for this exact class-section and session (exclude archived/voided)
+  let studentQuery = supabase
+    .from("students")
+    .select("id, roll_number, first_name, last_name, father_name, sis_student_id, class_id, section_id, academic_session_id")
     .eq("class_id", examSubject.class_id)
+    .eq("academic_session_id", academicSessionId)
+    .eq("status", "ACTIVE");
+
+  if (sectionId) {
+    studentQuery = studentQuery.eq("section_id", sectionId);
+  }
+
+  const { data: students, error: studentError } = await studentQuery;
+
+  if (studentError) {
+    return { students: [], error: studentError.message };
+  }
+
+  // Helper: numeric-aware roll number comparison (nulls last)
+  const compareRollNumbers = (a: string | null | undefined, b: string | null | undefined): number => {
+    if (!a && !b) return 0;
+    if (!a) return 1;
+    if (!b) return -1;
+    const na = parseInt(a, 10);
+    const nb = parseInt(b, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+    return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+  };
+
+  // Filter students by effective subject eligibility
+  // Effective subjects = class subjects + student ADD - student EXCLUDE
+  // Check if this subject is assigned to the class
+  const { data: classSubject } = await supabase
+    .from("class_subjects")
+    .select("id")
+    .eq("class_id", examSubject.class_id)
+    .eq("subject_id", examSubject.subject_id)
+    .eq("academic_session_id", academicSessionId)
     .maybeSingle();
 
-   const sectionId = (examClassData as Record<string, unknown> | null)?.section_id as string | null;
+  const classHasSubject = !!classSubject;
 
-   // Get all students for this exact class-section and session (exclude archived/voided)
-   let studentQuery = supabase
-     .from("students")
-     .select("id, roll_number, first_name, last_name, father_name, sis_student_id, class_id, section_id, academic_session_id")
-     .eq("class_id", examSubject.class_id)
-     .eq("academic_session_id", academicSessionId)
-.eq("status", "ACTIVE");
+  // Get student-specific assignments for this subject in this session
+  const studentIds = (students || []).map((s) => (s as Record<string, unknown>).id as string);
+  const { data: studentAssignments } = await supabase
+    .from("student_subject_assignments")
+    .select("student_id, assignment_type")
+    .eq("subject_id", examSubject.subject_id)
+    .eq("academic_session_id", academicSessionId)
+    .eq("is_active", true)
+    .in("student_id", studentIds.length > 0 ? studentIds : ["00000000-0000-0000-0000-000000000000"]);
 
-    if (sectionId) {
-     studentQuery = studentQuery.eq("section_id", sectionId);
-   }
+  const assignmentMap = new Map<string, string>();
+  (studentAssignments || []).forEach((a) => {
+    const r = a as Record<string, unknown>;
+    assignmentMap.set(String(r.student_id), String(r.assignment_type));
+  });
 
-const { data: students, error: studentError } = await studentQuery;
+  // Filter: student is eligible if:
+  // - class has subject AND student doesn't have EXCLUDE for it, OR
+  // - student has ADD for it
+  const eligibleStudents = (students || []).filter((s) => {
+    const st = s as Record<string, unknown>;
+    const sid = String(st.id);
+    const assignmentType = assignmentMap.get(sid);
+    if (assignmentType === "EXCLUDE") return false;
+    if (assignmentType === "ADD") return true;
+    // No student-specific assignment - eligible only if class has the subject
+    return classHasSubject;
+  });
 
-    if (studentError) {
-      return { students: [], error: studentError.message };
+  // Sort eligible students by roll number ascending (numeric-aware)
+  eligibleStudents.sort((a, b) => {
+    const stA = a as Record<string, unknown>;
+    const stB = b as Record<string, unknown>;
+    return compareRollNumbers(
+      (stA.roll_number as string | null) || null,
+      (stB.roll_number as string | null) || null
+    );
+  });
+
+  const marksMap = new Map<string, { obtained_marks: number | null; is_absent: boolean }>();
+  if (eligibleStudents.length > 0) {
+    const eligibleStudentIds = eligibleStudents.map((s) => (s as Record<string, unknown>).id as string);
+    const { data: marks, error: marksError } = await supabase
+      .from("marks")
+      .select("student_id, obtained_marks, is_absent")
+      .eq("examination_subject_id", examinationSubjectId)
+      .in("student_id", eligibleStudentIds);
+
+    if (marksError) {
+      return { students: [], error: marksError.message };
     }
 
-    // Helper: numeric-aware roll number comparison (nulls last)
-    const compareRollNumbers = (a: string | null | undefined, b: string | null | undefined): number => {
-      if (!a && !b) return 0;
-      if (!a) return 1;
-      if (!b) return -1;
-      const na = parseInt(a, 10);
-      const nb = parseInt(b, 10);
-      if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
-      return a.localeCompare(b, undefined, { numeric: true, sensitivity: "base" });
+    (marks || []).forEach((m) => {
+      const mark = m as Record<string, unknown>;
+      marksMap.set(String(mark.student_id), {
+        obtained_marks: (mark.obtained_marks as number | null) ?? null,
+        is_absent: (mark.is_absent as boolean) ?? false,
+      });
+    });
+  }
+
+  const result: MarkEntryWithStudent[] = eligibleStudents.map((s) => {
+    const st = s as Record<string, unknown>;
+    const studentId = String(st.id || "");
+    const mark = marksMap.get(studentId);
+    return {
+      examination_subject_id: examinationSubjectId,
+      student_id: studentId,
+      obtained_marks: mark?.obtained_marks ?? null,
+      is_absent: mark?.is_absent ?? false,
+      student_name: `${String(st.first_name || "")} ${String(st.last_name || "")}`.trim(),
+      roll_number: (st.roll_number as string | null) || null,
+      father_name: (st.father_name as string | null) || null,
+      sis_student_id: (st.sis_student_id as string | null) || null,
     };
-
-   // Filter students by effective subject eligibility
-   // Effective subjects = class subjects + student ADD - student EXCLUDE
-   // Check if this subject is assigned to the class
-   const { data: classSubject } = await supabase
-     .from("class_subjects")
-     .select("id")
-     .eq("class_id", examSubject.class_id)
-     .eq("subject_id", examSubject.subject_id)
-     .eq("academic_session_id", academicSessionId)
-     .maybeSingle();
-
-   const classHasSubject = !!classSubject;
-
-   // Get student-specific assignments for this subject in this session
-   const studentIds = (students || []).map((s) => (s as Record<string, unknown>).id as string);
-   const { data: studentAssignments } = await supabase
-     .from("student_subject_assignments")
-     .select("student_id, assignment_type")
-     .eq("subject_id", examSubject.subject_id)
-     .eq("academic_session_id", academicSessionId)
-     .eq("is_active", true)
-     .in("student_id", studentIds.length > 0 ? studentIds : ["00000000-0000-0000-0000-000000000000"]);
-
-   const assignmentMap = new Map<string, string>();
-   (studentAssignments || []).forEach((a) => {
-     const r = a as Record<string, unknown>;
-     assignmentMap.set(String(r.student_id), String(r.assignment_type));
-   });
-
-// Filter: student is eligible if:
-    // - class has subject AND student doesn't have EXCLUDE for it, OR
-    // - student has ADD for it
-    const eligibleStudents = (students || []).filter((s) => {
-      const st = s as Record<string, unknown>;
-      const sid = String(st.id);
-      const assignmentType = assignmentMap.get(sid);
-      if (assignmentType === "EXCLUDE") return false;
-      if (assignmentType === "ADD") return true;
-      // No student-specific assignment - eligible only if class has the subject
-      return classHasSubject;
-    });
-
-    // Sort eligible students by roll number ascending (numeric-aware)
-    eligibleStudents.sort((a, b) => {
-      const stA = a as Record<string, unknown>;
-      const stB = b as Record<string, unknown>;
-      return compareRollNumbers(
-        (stA.roll_number as string | null) || null,
-        (stB.roll_number as string | null) || null
-      );
-    });
-
-    const marksMap = new Map<string, { obtained_marks: number | null; is_absent: boolean }>();
-   if (eligibleStudents.length > 0) {
-     const eligibleStudentIds = eligibleStudents.map((s) => (s as Record<string, unknown>).id as string);
-     const { data: marks, error: marksError } = await supabase
-       .from("marks")
-       .select("student_id, obtained_marks, is_absent")
-       .eq("examination_subject_id", examinationSubjectId)
-       .in("student_id", eligibleStudentIds);
-
-     if (marksError) {
-       return { students: [], error: marksError.message };
-     }
-
-     (marks || []).forEach((m) => {
-       const mark = m as Record<string, unknown>;
-       marksMap.set(String(mark.student_id), {
-         obtained_marks: (mark.obtained_marks as number | null) ?? null,
-         is_absent: (mark.is_absent as boolean) ?? false,
-       });
-     });
-   }
-
-    const result: MarkEntryWithStudent[] = eligibleStudents.map((s) => {
-      const st = s as Record<string, unknown>;
-      const studentId = String(st.id || "");
-      const mark = marksMap.get(studentId);
-      return {
-        examination_subject_id: examinationSubjectId,
-        student_id: studentId,
-        obtained_marks: mark?.obtained_marks ?? null,
-        is_absent: mark?.is_absent ?? false,
-        student_name: `${String(st.first_name || "")} ${String(st.last_name || "")}`.trim(),
-        roll_number: (st.roll_number as string | null) || null,
-        father_name: (st.father_name as string | null) || null,
-        sis_student_id: (st.sis_student_id as string | null) || null,
-      };
-    });
+  });
 
   return {
     students: result,
@@ -293,8 +288,10 @@ const { data: students, error: studentError } = await studentQuery;
         return first ? String(first.name || "") : null;
       })(),
       section_name: (() => {
-        const sections = (examClassData as Record<string, unknown> | null)?.sections as Record<string, unknown> | null;
-        return sections ? String(sections.name || "") : null;
+        const sections = examSubject.sections as Record<string, unknown>[] | Record<string, unknown> | null;
+        const arr = Array.isArray(sections) ? sections : sections ? [sections] : null;
+        const first = arr && arr.length > 0 ? arr[0] : null;
+        return first ? String(first.name || "") : null;
       })(),
       subject_name: (() => {
         const subjects = examSubject.subjects as Record<string, unknown>[] | Record<string, unknown> | null;
@@ -342,7 +339,7 @@ export async function batchSaveMarks(
   // Fetch maximum marks for validation
   const { data: examSubject, error: esError } = await supabase
     .from("examination_subjects")
-    .select("id, maximum_marks, examination_id, class_id, subject_id")
+    .select("id, maximum_marks, examination_id, class_id, section_id, subject_id")
     .eq("id", examinationSubjectId)
     .single();
 
@@ -379,15 +376,8 @@ export async function batchSaveMarks(
       return { success: false, error: "Examination not found." };
     }
 
-    // Get section from examination_classes
-    const { data: examClass } = await supabase
-      .from("examination_classes")
-      .select("section_id")
-      .eq("examination_id", examSubject.examination_id)
-      .eq("class_id", examSubject.class_id)
-      .maybeSingle();
-
-    const sectionId = (examClass as Record<string, unknown> | null)?.section_id as string | null;
+    // Get section from the examination subject itself
+    const sectionId = String((examSubject as Record<string, unknown>).section_id || "") || null;
 
     const { data: assignment } = await supabase
       .from("teacher_assignments")
@@ -516,13 +506,10 @@ export async function getMarksSummary({
     .select(
       `
       class_id,
+      section_id,
       subject_id,
       examinations!examination_subjects_examination_id_fkey (
-        academic_session_id,
-        examination_classes!examination_classes_examination_id_fkey (
-          class_id,
-          section_id
-        )
+        academic_session_id
       )
     `)
     .eq("id", examinationSubjectId)
@@ -534,11 +521,9 @@ export async function getMarksSummary({
 
   const examination = (examSubject as Record<string, unknown>).examinations as Record<string, unknown> | null;
   const academicSessionId = examination?.academic_session_id as string | null;
-
-  const examClasses = (examination?.examination_classes as Record<string, unknown>[] | null) || [];
   const classId = String((examSubject as Record<string, unknown>).class_id);
-  const matchingClass = examClasses.find((ec) => String(ec.class_id) === classId);
-  const sectionId = matchingClass ? (matchingClass.section_id as string | null) : null;
+  const sectionId =
+    String((examSubject as Record<string, unknown>).section_id || "") || null;
 
   // Total = students eligible for THIS subject (effective subjects), not the
   // whole class-section: e.g. Ethics students are not counted for Islamiat.
@@ -611,6 +596,7 @@ export async function submitMarks({
       id,
       examination_id,
       class_id,
+      section_id,
       subject_id,
       mark_status,
       examinations!examination_subjects_examination_id_fkey (
@@ -637,15 +623,8 @@ export async function submitMarks({
     };
   }
 
-  // Verify teacher assignment matches
-  const { data: examClass } = await supabase
-    .from("examination_classes")
-    .select("section_id")
-    .eq("examination_id", es.examination_id as string)
-    .eq("class_id", es.class_id as string)
-    .maybeSingle();
-
-  const sectionId = (examClass as Record<string, unknown> | null)?.section_id as string | null;
+  // Verify teacher assignment matches (section comes from the subject row)
+  const sectionId = String((es as Record<string, unknown>).section_id || "") || null;
 
   const { data: assignment } = await supabase
     .from("teacher_assignments")
@@ -890,6 +869,7 @@ export async function approveMarks({
       id,
       mark_status,
       class_id,
+      section_id,
       subject_id,
       examination_id,
       examinations!examination_subjects_examination_id_fkey (
@@ -916,15 +896,8 @@ export async function approveMarks({
      };
    }
 
-   // Get section from examination_classes
-   const { data: examClass } = await supabase
-     .from("examination_classes")
-     .select("section_id")
-     .eq("examination_id", es.examination_id as string)
-     .eq("class_id", classId)
-     .maybeSingle();
-
-   const sectionId = (examClass as Record<string, unknown> | null)?.section_id as string | null;
+  // Get section from the examination subject itself
+  const sectionId = String((es as Record<string, unknown>).section_id || "") || null;
 
    // Verify completeness: every ELIGIBLE student must have a mark.
    // Eligibility = effective subjects (class subjects + ADD - EXCLUDE), so
@@ -1080,6 +1053,7 @@ export async function publishMarks({
       id,
       maximum_marks,
       class_id,
+      section_id,
       subject_id,
       examination_id
     `,
@@ -1096,15 +1070,8 @@ export async function publishMarks({
   const classId = String(esDetail.class_id);
   const examinationId = String(esDetail.examination_id);
 
-  // Get the section for this examination + class
-  const { data: examClass } = await supabase
-    .from("examination_classes")
-    .select("section_id")
-    .eq("examination_id", examinationId)
-    .eq("class_id", classId)
-    .maybeSingle();
-
-  const sectionId = (examClass as Record<string, unknown> | null)?.section_id as string | null;
+  // Get the section from the examination subject itself
+  const sectionId = String((esDetail as Record<string, unknown>).section_id || "") || null;
 
   // Get the academic session from the examination
   const { data: examination } = await supabase
@@ -1432,6 +1399,7 @@ export async function listExaminationSubjectsForApproval({
       id,
       examination_id,
       class_id,
+      section_id,
       subject_id,
       maximum_marks,
       passing_marks,
@@ -1453,7 +1421,8 @@ export async function listExaminationSubjectsForApproval({
         academic_sessions!examinations_academic_session_id_fkey (name)
       ),
       subjects!examination_subjects_subject_id_fkey (name),
-      classes!examination_subjects_class_id_fkey (name)
+      classes!examination_subjects_class_id_fkey (name),
+      sections!examination_subjects_section_id_fkey (name)
     `,
   );
 
@@ -1462,6 +1431,9 @@ export async function listExaminationSubjectsForApproval({
   }
   if (classId) {
     query = query.eq("class_id", classId);
+  }
+  if (sectionId) {
+    query = query.eq("section_id", sectionId);
   }
   if (examinationId) {
     query = query.eq("examination_id", examinationId);
@@ -1474,22 +1446,6 @@ export async function listExaminationSubjectsForApproval({
 
   if (error) {
     return { subjects: [], error: error.message };
-  }
-
-  // Get section info from examination_classes
-  const { data: examClasses } = await supabase
-    .from("examination_classes")
-    .select("examination_id, class_id, section_id, sections!examination_classes_section_id_fkey (name)");
-
-  const sectionLookup = new Map<string, { section_id: string; section_name: string | null }>();
-  for (const row of (examClasses || [])) {
-    const r = row as Record<string, unknown>;
-    const sections = r.sections as Record<string, unknown> | null;
-    const key = `${r.examination_id}:${r.class_id}`;
-    sectionLookup.set(key, {
-      section_id: String(r.section_id || ""),
-      section_name: sections ? String(sections.name || "") : null,
-    });
   }
 
   // Resolve submitted_by teacher names (never show raw profile UUIDs).
@@ -1553,20 +1509,15 @@ export async function listExaminationSubjectsForApproval({
     const exams = r.examinations as Record<string, unknown> | null;
     const subjectsRel = r.subjects as Record<string, unknown> | null;
     const classesRel = r.classes as Record<string, unknown> | null;
+    const sectionsRel = r.sections as Record<string, unknown> | null;
     const examId = String(exams?.id || "");
     const classIdVal = String(r.class_id || "");
-
-    const section = sectionLookup.get(`${examId}:${classIdVal}`);
-
-    // Apply section filter in JavaScript (no direct FK from examination_subjects to examination_classes)
-    if (sectionId && section?.section_id !== sectionId) {
-      continue;
-    }
+    const sectionIdVal = String(r.section_id || "") || null;
+    const sectionName = sectionsRel ? String(sectionsRel.name || "") : null;
 
     // Count eligible students and entered marks for THIS subject.
     // Eligibility = effective subjects (class subject + ADD - EXCLUDE), so
     // progress is per-subject (e.g. Ethics 1/1 = 100%, not 1/3 of the class).
-    const sectionIdVal = section?.section_id || null;
     const sessionIdVal = exams?.academic_session_id as string | null;
 
     const { ids: eligibleIds } = await resolveEligibleStudentIds(supabase, {
@@ -1594,8 +1545,8 @@ export async function listExaminationSubjectsForApproval({
       })(),
       class_id: classIdVal,
       class_name: classesRel ? String(classesRel.name || "") : null,
-      section_id: section?.section_id || null,
-      section_name: section?.section_name || null,
+      section_id: sectionIdVal,
+      section_name: sectionName,
       subject_id: String(r.subject_id || ""),
       subject_name: subjectsRel ? String(subjectsRel.name || "") : null,
       maximum_marks: Number(r.maximum_marks) || 0,

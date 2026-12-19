@@ -8,10 +8,7 @@ import {
   Award,
   Building2,
   Football,
-  Music,
   FlaskConical,
-  Globe,
-  Shield,
   ArrowRight,
   MapPin,
   Phone,
@@ -22,7 +19,6 @@ import {
 } from "lucide-react";
 import { getPublicSchoolConfig } from "@/app/actions/public/school";
 import { getPublishedAnnouncements } from "@/app/(dashboard)/actions/settings/crud";
-import type { SchoolConfig } from "@/lib/config/school";
 import type { Announcement } from "@/types/index";
 
 export const metadata: Metadata = {
@@ -87,7 +83,7 @@ const highlights = [
   },
 ];
 
-  const facilities = [
+const facilities = [
   {
     name: "Modern Classrooms",
     description: "Spacious, well-lit rooms with smart boards and ergonomic furniture.",
@@ -329,7 +325,7 @@ export default async function HomePage() {
             </p>
           </div>
           <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
-            {highlights.map((highlight, index) => {
+            {highlights.map((highlight) => {
               const Icon = highlight.icon;
               const iconColor =
                 highlight.color === "navy"

@@ -153,6 +153,7 @@ export async function resolveMarksCsvSubjectScope(params: {
       id,
       examination_id,
       class_id,
+      section_id,
       subject_id,
       examinations!examination_subjects_examination_id_fkey (
         id,
@@ -176,12 +177,14 @@ export async function resolveMarksCsvSubjectScope(params: {
   const record = subject as Record<string, unknown>;
   const examinationId = asString(record.examination_id);
   const classId = asString(record.class_id);
+  const sectionId = asString(record.section_id);
 
   const { data: examClass, error: examClassError } = await supabase
     .from("examination_classes")
     .select("section_id, sections!examination_classes_section_id_fkey (name)")
     .eq("examination_id", examinationId)
     .eq("class_id", classId)
+    .eq("section_id", sectionId)
     .maybeSingle();
 
   if (examClassError) {
@@ -214,7 +217,7 @@ export async function resolveMarksCsvSubjectScope(params: {
         name: asString(asRecord(record.classes).name),
       },
       section: {
-        id: asStringOrNull(examClassRecord.section_id) ?? "",
+        id: sectionId,
         name: asString(section.name),
       },
       subject: {
@@ -390,10 +393,11 @@ export async function resolveMarksCsvContext(params: {
   const { data: examSubjects, error: examSubjectsError } = await supabase
     .from("examination_subjects")
     .select(
-      "id, subject_id, maximum_marks, passing_marks, mark_status, subjects(id, name)",
+      "id, subject_id, section_id, maximum_marks, passing_marks, mark_status, subjects(id, name)",
     )
     .eq("examination_id", examId)
-    .eq("class_id", classId);
+    .eq("class_id", classId)
+    .eq("section_id", sectionId);
 
   if (examSubjectsError) {
     return { ok: false, status: 500, error: "Failed to load examination subjects." };

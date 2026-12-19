@@ -4,7 +4,7 @@ import Link from "next/link";
 import { Menu, X, Shield, GraduationCap, Users, BookOpen, MapPin, Phone, Mail } from "lucide-react";
 import { useState, useEffect } from "react";
 import { getPublicSchoolConfig } from "@/app/actions/public/school";
-import type { SchoolConfig } from "@/lib/config/school";
+import { defaultSchoolConfig, type SchoolConfig } from "@/lib/config/school";
 
 export default function PublicLayout({
   children,
@@ -34,19 +34,7 @@ function PublicLayoutClient({ children }: { children: React.ReactNode }) {
     return () => { ignore = true; };
   }, []);
 
-  const config = schoolConfig ?? {
-    name: "Govt. High School 82/6-R Sahiwal",
-    shortName: "GHS",
-    motto: "Excellence in Education",
-    address: null,
-    phone: null,
-    email: null,
-    logoUrl: null,
-    heroImage: "/images/school-building.jpg",
-    aboutImage: "/images/campus.jpg",
-    principalName: null,
-    footerNote: "Empowering students for a brighter future.",
-  };
+  const config = schoolConfig ?? defaultSchoolConfig;
 
   const currentYear = new Date().getFullYear();
 

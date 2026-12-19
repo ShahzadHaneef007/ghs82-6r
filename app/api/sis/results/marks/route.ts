@@ -418,7 +418,8 @@ export async function GET(req: Request) {
       subjects!examination_subjects_subject_id_fkey (id, name)
     `)
     .eq("examination_id", exam.id)
-    .eq("class_id", selectedClassId);
+    .eq("class_id", selectedClassId)
+    .eq("section_id", selectedSectionId);
   if (subjectError) {
     return serverErrorResponse("Failed to load examination subjects.");
   }

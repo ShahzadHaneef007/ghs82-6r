@@ -232,6 +232,7 @@ export default function AddExaminationPage() {
     // Build subjects array
     const subjectsArray: Array<{
       class_id: string;
+      section_id: string;
       subject_id: string;
       maximum_marks: number;
       passing_marks: number;
@@ -261,6 +262,7 @@ export default function AddExaminationPage() {
         }
         subjectsArray.push({
           class_id: cls.class_id,
+          section_id: cls.section_id,
           subject_id: subj.subject_id,
           maximum_marks: subj.maximum_marks,
           passing_marks: subj.passing_marks,

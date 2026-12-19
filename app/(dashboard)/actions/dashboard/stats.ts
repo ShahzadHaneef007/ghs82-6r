@@ -94,14 +94,22 @@ export async function getDashboardStats(): Promise<{
     new Set(assignments.map((a) => a.subject_id).filter((v): v is string => Boolean(v))),
   );
   const assignedClassIds = Array.from(new Set(assignments.map((a) => a.class_id)));
+  const assignedSectionIds = Array.from(
+    new Set(assignments.map((a) => a.section_id).filter((v): v is string => Boolean(v))),
+  );
 
   let myExamSubjects: number | null = 0;
-  if (assignedSubjectIds.length > 0 && assignedClassIds.length > 0) {
+  if (
+    assignedSubjectIds.length > 0 &&
+    assignedClassIds.length > 0 &&
+    assignedSectionIds.length > 0
+  ) {
     const { count, error } = await supabase
       .from("examination_subjects")
       .select("id", { count: "exact", head: true })
       .in("subject_id", assignedSubjectIds)
-      .in("class_id", assignedClassIds);
+      .in("class_id", assignedClassIds)
+      .in("section_id", assignedSectionIds);
     myExamSubjects = error ? null : count;
   }
 
