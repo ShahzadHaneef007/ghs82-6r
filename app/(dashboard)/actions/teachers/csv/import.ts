@@ -1,6 +1,6 @@
 "use server";
 
-import { createServiceClient } from "@/lib/supabase/server";
+import { createClient } from "@/lib/supabase/server";
 import { revalidatePath } from "next/cache";
 import { type TeacherAssignmentCsvRow } from "@/lib/teacher-assignments/teacherAssignmentsCsv";
 
@@ -23,8 +23,12 @@ export async function importTeacherAssignmentsFromCsv(
 }> {
   let supabase;
   try {
-    supabase = createServiceClient();
+    supabase = createClient();
   } catch {
+    return { success: false, error: "Supabase is not configured." };
+  }
+
+  if (!supabase) {
     return { success: false, error: "Supabase is not configured." };
   }
 
