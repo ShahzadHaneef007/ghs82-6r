@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { resolveEligibleStudentIds } from "@/lib/marks/eligibility";
 import { revalidatePath, unstable_noStore as noStore } from "next/cache";
 
 export interface MarkEntryRow {
@@ -42,71 +43,6 @@ interface MarkRowWithRelations {
   created_at: string;
   updated_at: string;
   students?: { id: string; first_name: string | null; last_name: string | null; father_name: string | null; roll_number: string | null; sis_student_id: string | null }[] | null;
-}
-
-/**
- * Resolve eligible student IDs for an examination subject using effective
- * subjects: class subjects for the session, plus student-specific ADD,
- * minus EXCLUDE. Example: a class where Muslims take Islamiat (class
- * subject) and a non-Muslim student has ADD Ethics + EXCLUDE Islamiat —
- * that student is eligible for Ethics only, everyone else for Islamiat.
- */
-async function resolveEligibleStudentIds(
-  supabase: NonNullable<ReturnType<typeof createClient>>,
-  opts: {
-    classId: string;
-    sectionId: string | null;
-    academicSessionId: string | null;
-    subjectId: string;
-  },
-): Promise<{ ids: string[]; error: string | null }> {
-  let studentQuery = supabase
-    .from("students")
-    .select("id")
-    .eq("class_id", opts.classId)
-    .eq("academic_session_id", opts.academicSessionId || "")
-    .eq("status", "ACTIVE");
-  if (opts.sectionId) {
-    studentQuery = studentQuery.eq("section_id", opts.sectionId);
-  }
-  const { data: students, error: studentError } = await studentQuery;
-  if (studentError) return { ids: [], error: studentError.message };
-
-  const allIds = (students || []).map(
-    (s) => String((s as Record<string, unknown>).id),
-  );
-  if (allIds.length === 0) return { ids: [], error: null };
-
-  const { data: classSubject } = await supabase
-    .from("class_subjects")
-    .select("id")
-    .eq("class_id", opts.classId)
-    .eq("subject_id", opts.subjectId)
-    .eq("academic_session_id", opts.academicSessionId || "")
-    .maybeSingle();
-  const classHasSubject = !!classSubject;
-
-  const { data: studentAssignments } = await supabase
-    .from("student_subject_assignments")
-    .select("student_id, assignment_type")
-    .eq("subject_id", opts.subjectId)
-    .eq("academic_session_id", opts.academicSessionId || "")
-    .eq("is_active", true)
-    .in("student_id", allIds);
-
-  const assignmentMap = new Map<string, string>();
-  (studentAssignments || []).forEach((a) => {
-    const r = a as Record<string, unknown>;
-    assignmentMap.set(String(r.student_id), String(r.assignment_type));
-  });
-
-  const ids = allIds.filter((sid) => {
-    const assignmentType = assignmentMap.get(sid);
-    if (assignmentType === "EXCLUDE") return false;
-    if (assignmentType === "ADD") return true;
-    return classHasSubject;
-  });
-  return { ids, error: null };
 }
 
 async function countEnteredMarks(

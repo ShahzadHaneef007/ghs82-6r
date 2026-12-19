@@ -421,9 +421,16 @@ export default function MarksEntryPage() {
             </div>
           )}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Link href={backHref}>
             <Button variant="outline">Back</Button>
+          </Link>
+          <Link
+            href={`/marks/import?examinationSubjectId=${encodeURIComponent(
+              examinationSubjectId,
+            )}`}
+          >
+            <Button variant="outline">Import Marks from CSV</Button>
           </Link>
           {workflowStatus.mark_status === null || workflowStatus.mark_status === "DRAFT" || workflowStatus.mark_status === "RETURNED" ? (
             <>

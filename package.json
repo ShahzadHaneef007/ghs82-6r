@@ -10,6 +10,8 @@
     "test:results": "npx -y tsx --test tests/results-engine.test.ts",
     "test:reports": "npx -y tsx --test tests/report-pdf.test.ts",
     "test:students": "npx -y tsx --test tests/students-sort.test.ts",
+    "test:marks-csv": "npx -y tsx --test tests/marks-csv-import.test.ts",
+    "test:sis-marks": "npx -y tsx --test tests/sis-results-marks.test.ts",
     "deploy:cf": "wrangler pages deploy .next --project-name school-management",
     "deploy:cf:prod": "wrangler pages deploy .next --project-name school-management --branch production"
   },
