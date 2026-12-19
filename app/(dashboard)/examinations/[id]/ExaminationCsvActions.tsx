@@ -20,6 +20,7 @@ interface ImportResult {
   updated?: number;
   inserted?: number;
   total?: number;
+  created?: Record<string, number>;
   message?: string;
   error?: string;
   errors?: Array<{ row: number; message: string }>;
@@ -35,6 +36,7 @@ export default function ExaminationCsvActions({
 }: ExaminationCsvActionsProps) {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
+  const [autoCreate, setAutoCreate] = useState(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -65,6 +67,7 @@ export default function ExaminationCsvActions({
     try {
       const formData = new FormData();
       formData.append("file", file);
+      formData.append("autoCreate", autoCreate ? "true" : "false");
       const response = await fetch(
         `/api/examinations/${examinationId}/subjects/import`,
         { method: "POST", body: formData },
@@ -107,6 +110,8 @@ export default function ExaminationCsvActions({
           {exportMode === "template"
             ? "Download a template with only the required columns, then import it to add or update examination subjects. Import does not remove entries."
             : "Export the current examination subjects with IDs and blank rows for additions, then import the file to add or update entries. Import does not remove entries."}
+          <br />
+          When enabled, missing classes and sections are added to this examination and missing classes, sections, and subjects are created automatically.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
@@ -148,9 +153,19 @@ export default function ExaminationCsvActions({
               </Button>
             </>
           )}
+
+          <label className="flex items-center gap-2 text-sm">
+            <input
+              type="checkbox"
+              checked={autoCreate}
+              onChange={(event) => setAutoCreate(event.target.checked)}
+              disabled={busy}
+            />
+            Create missing classes, sections, and subjects
+          </label>
         </div>
 
-        {error && (
+      {error && (
           <div className="whitespace-pre-wrap rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
           </div>
@@ -161,6 +176,17 @@ export default function ExaminationCsvActions({
             Import complete. Updated {result.updated ?? 0}, inserted{" "}
             {result.inserted ?? 0}, total {result.total ?? 0}.
             {result.message ? ` ${result.message}` : ""}
+            {result.created &&
+              Object.values(result.created).some((value) => value > 0) && (
+                <>
+                  <br />
+                  Created: {result.created.classes ?? 0} classes,{" "}
+                  {result.created.sections ?? 0} sections,{" "}
+                  {result.created.subjects ?? 0} subjects,{" "}
+                  {result.created.examClasses ?? 0} exam classes,{" "}
+                  {result.created.classSubjects ?? 0} class subjects.
+                </>
+              )}
           </div>
         )}
 

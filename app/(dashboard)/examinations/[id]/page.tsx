@@ -135,7 +135,7 @@ export default async function ExaminationViewPage({
           examinationTitle={examination.title}
           canExport
           canImport={examination.status === "DRAFT"}
-          exportMode="template"
+          exportMode="full"
         />
       )}
 
