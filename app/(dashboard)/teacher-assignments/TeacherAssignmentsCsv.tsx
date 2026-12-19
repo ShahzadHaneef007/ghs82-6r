@@ -94,6 +94,12 @@ export default function TeacherAssignmentsCsv() {
           >
             Download Template
           </a>
+          <a
+            href="/api/teacher-assignments/export"
+            className="btn btn-outline"
+          >
+            Download Export (existing data)
+          </a>
 
           <div className="flex-1">
             <label className="mb-1 block text-sm font-medium" htmlFor="csv-file">
