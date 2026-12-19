@@ -89,13 +89,8 @@ export default function TeacherAssignmentsCsv() {
       <CardContent className="space-y-3">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <Button variant="outline" asChild>
-            <a href="/api/teacher-assignments/template">
-              Download Template
-            </a>
-          </Button>
-          <Button variant="outline" asChild>
             <a href="/api/teacher-assignments/export">
-              Download Export (existing data)
+              Download Template (existing data)
             </a>
           </Button>
 

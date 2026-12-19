@@ -1,9 +1,18 @@
 import { NextResponse } from "next/server";
 import { createClient } from "@/lib/supabase/server";
 import {
-  buildTeacherAssignmentsCsv,
-  type TeacherAssignmentCsvRow,
+  buildTeacherAssignmentsExportCsv,
+  type TeacherAssignmentExportRow,
 } from "@/lib/teacher-assignments/teacherAssignmentsCsv";
+
+function formatDate(value: string | null): string {
+  if (!value) return "";
+  try {
+    return new Date(value).toLocaleDateString();
+  } catch {
+    return value;
+  }
+}
 
 export async function GET(): Promise<NextResponse> {
   try {
@@ -40,11 +49,7 @@ export async function GET(): Promise<NextResponse> {
       .from("teacher_assignments")
       .select(
         `
-        teacher_id,
-        class_id,
-        section_id,
-        subject_id,
-        academic_session_id,
+        created_at,
         profiles!teacher_assignments_teacher_id_fkey (full_name),
         classes!teacher_assignments_class_id_fkey (name),
         sections!teacher_assignments_section_id_fkey (name),
@@ -62,21 +67,24 @@ export async function GET(): Promise<NextResponse> {
       );
     }
 
-    const csvRows: TeacherAssignmentCsvRow[] = ((rows || []) as Array<{
+    const csvRows: TeacherAssignmentExportRow[] = ((rows || []) as Array<{
       profiles?: Array<{ full_name: string | null }> | null;
       classes?: Array<{ name: string | null }> | null;
       sections?: Array<{ name: string | null }> | null;
       subjects?: Array<{ name: string | null }> | null;
       academic_sessions?: Array<{ name: string | null }> | null;
+      created_at?: string | null;
     }>).map((row) => ({
       teacher: row.profiles?.[0]?.full_name ?? "",
       class: row.classes?.[0]?.name ?? "",
       section: row.sections?.[0]?.name ?? "",
       subject: row.subjects?.[0]?.name ?? "",
       academic_session: row.academic_sessions?.[0]?.name ?? "",
+      created: formatDate(row.created_at ?? null),
+      actions: "",
     }));
 
-    const csv = buildTeacherAssignmentsCsv(csvRows, { blankRows: 5 });
+    const csv = buildTeacherAssignmentsExportCsv(csvRows, 5);
 
     return new NextResponse(csv, {
       status: 200,

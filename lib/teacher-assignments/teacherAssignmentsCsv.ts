@@ -7,6 +7,18 @@ export interface TeacherAssignmentCsvRow {
   section: string;
   subject: string;
   academic_session: string;
+  created?: string;
+  actions?: string;
+}
+
+export interface TeacherAssignmentExportRow {
+  teacher: string;
+  class: string;
+  section: string;
+  subject: string;
+  academic_session: string;
+  created: string;
+  actions: string;
 }
 
 export interface CsvIssue {
@@ -20,7 +32,6 @@ export interface ParsedTeacherAssignmentsCsv {
 }
 
 interface BuildTeacherAssignmentsCsvOptions {
-  template?: boolean;
   blankRows?: number;
 }
 
@@ -30,6 +41,16 @@ const REQUIRED_HEADERS = [
   "section",
   "subject",
   "academic_session",
+] as const;
+
+const EXPORT_HEADERS = [
+  "Teacher",
+  "Class",
+  "Section",
+  "Subject",
+  "Academic Session",
+  "Created",
+  "Actions",
 ] as const;
 
 function normalizeHeader(header: string): string {
@@ -206,6 +227,32 @@ export function buildTeacherAssignmentsTemplateCsv(): string {
     ],
     { blankRows: 5 },
   );
+}
+
+export function buildTeacherAssignmentsExportCsv(
+  rows: TeacherAssignmentExportRow[],
+  blankRows: number = 5,
+): string {
+  const lines: string[] = [EXPORT_HEADERS.join(",")];
+
+  for (const row of rows) {
+    const values = [
+      row.teacher,
+      row.class,
+      row.section,
+      row.subject,
+      row.academic_session,
+      row.created,
+      row.actions,
+    ];
+    lines.push(values.map(escapeCsvValue).join(","));
+  }
+
+  for (let index = 0; index < blankRows; index += 1) {
+    lines.push(EXPORT_HEADERS.map(() => "").join(","));
+  }
+
+  return `${lines.join("\r\n")}\r\n`;
 }
 
 function escapeCsvValue(value: string): string {
