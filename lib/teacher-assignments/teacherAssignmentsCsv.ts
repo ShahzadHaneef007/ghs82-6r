@@ -20,6 +20,7 @@ export interface ParsedTeacherAssignmentsCsv {
 }
 
 interface BuildTeacherAssignmentsCsvOptions {
+  template?: boolean;
   blankRows?: number;
 }
 
