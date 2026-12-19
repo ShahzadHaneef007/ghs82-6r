@@ -364,4 +364,4 @@ end;
 $$;
 
 revoke execute on function public.import_teacher_assignments_csv(jsonb, boolean) from public;
-grant execute on function public.import_teacher_assignments_csv(jsonb, boolean) to authenticated;
+grant execute on function public.import_teacher_assignments_csv(jsonb, boolean) to public;

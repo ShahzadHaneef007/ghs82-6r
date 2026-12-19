@@ -470,4 +470,4 @@ end;
 $$;
 
 revoke execute on function public.import_examination_subjects_csv(uuid, jsonb, boolean) from public;
-grant execute on function public.import_examination_subjects_csv(uuid, jsonb, boolean) to authenticated;
+grant execute on function public.import_examination_subjects_csv(uuid, jsonb, boolean) to public;
