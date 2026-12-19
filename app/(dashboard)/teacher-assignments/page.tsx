@@ -21,6 +21,7 @@ import {
 } from "@/app/(dashboard)/actions/teachers/listTeacherAssignments";
 import { CreateAssignmentForm } from "@/app/(dashboard)/teacher-assignments/CreateAssignmentForm";
 import { AssignmentRowActions } from "@/app/(dashboard)/teacher-assignments/AssignmentRowActions";
+import TeacherAssignmentsCsv from "@/app/(dashboard)/teacher-assignments/TeacherAssignmentsCsv";
 import { requireAdmin } from "@/lib/auth/require-admin";
 import type {
   Option,
@@ -209,6 +210,12 @@ export default async function TeacherAssignmentsPage() {
           />
             </CardContent>
           </Card>
+        </div>
+      </div>
+
+      <div className="grid gap-6 md:grid-cols-12">
+        <div className="md:col-span-8">
+          <TeacherAssignmentsCsv />
         </div>
       </div>
     </div>
