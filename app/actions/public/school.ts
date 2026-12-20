@@ -18,7 +18,7 @@ export async function getPublicSchoolConfig(): Promise<SchoolConfig> {
     phone: schoolInfo.phone ?? null,
     email: schoolInfo.email ?? null,
     logoUrl: schoolInfo.logoUrl ?? null,
-    heroImage: "/images/school-building-front-01.svg",
+    heroImage: "/images/school-building-front-01-real.svg",
     aboutImage: "/images/school-campus-wide-01.svg",
     principalName: schoolInfo.principalName ?? null,
     footerNote: schoolInfo.footerNote ?? null,
