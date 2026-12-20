@@ -87,25 +87,25 @@ const facilities = [
   {
     name: "Modern Classrooms",
     description: "Spacious, well-lit rooms with smart boards and ergonomic furniture.",
-    image: "/images/classroom.svg",
+    image: "/images/school-building-classroom-block-01.svg",
     icon: Building2,
   },
   {
     name: "Science Laboratories",
     description: "Fully equipped physics, chemistry, and biology labs for hands-on learning.",
-    image: "/images/lab.svg",
+    image: "/images/computer-lab-photo.svg",
     icon: FlaskConical,
   },
   {
     name: "Library & Resource Center",
     description: "Extensive collection of books, digital resources, and quiet study spaces.",
-    image: "/images/library.svg",
+    image: "/images/school-building-classroom-block-02.svg",
     icon: BookOpen,
   },
   {
     name: "Sports Facilities",
     description: "Indoor and outdoor sports areas for physical education and athletics.",
-    image: "/images/sports.svg",
+    image: "/images/playground-field-01.svg",
     icon: Football,
   },
 ];
@@ -113,32 +113,32 @@ const facilities = [
 const galleryPreview = [
   {
     title: "School Building",
-    image: "/images/school-building.svg",
+    image: "/images/school-building-front-01.svg",
     category: "Campus",
   },
   {
     title: "Classroom Learning",
-    image: "/images/classroom.svg",
+    image: "/images/school-building-classroom-block-01.svg",
     category: "Academics",
   },
   {
     title: "Sports Activities",
-    image: "/images/sports.svg",
+    image: "/images/playground-field-01.svg",
     category: "Sports",
   },
   {
     title: "Science Lab",
-    image: "/images/lab.svg",
+    image: "/images/computer-lab-photo.svg",
     category: "STEM",
   },
   {
     title: "Library Reading",
-    image: "/images/library.svg",
+    image: "/images/school-building-classroom-block-02.svg",
     category: "Academics",
   },
   {
     title: "Campus View",
-    image: "/images/campus.svg",
+    image: "/images/school-campus-wide-01.svg",
     category: "Campus",
   },
 ];
