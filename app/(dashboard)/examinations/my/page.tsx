@@ -14,6 +14,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/check-admin";
 import { getTeacherExaminationSubjects } from "@/app/(dashboard)/actions/examinations/teacher";
 import { getMarksSummary } from "@/app/(dashboard)/actions/marks/crud";
+import SubjectMarksCsvImport from "@/app/(dashboard)/examinations/my/SubjectMarksCsvImport";
 
 interface Option {
   value: string;
@@ -114,6 +115,38 @@ export default async function MyExaminationsPage({
           <Button>Import Marks from CSV</Button>
         </Link>
       </div>
+
+      {subjectsWithStatus.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Bulk CSV Import — All Assigned Subjects</CardTitle>
+            <CardDescription>
+              Import marks from CSV for each assigned examination subject.
+              Download the template, fill in roll numbers and marks, then
+              import per subject. One CSV file per subject.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {subjectsWithStatus.map((s) => (
+              <SubjectMarksCsvImport
+                key={s.id}
+                subject={{
+                  id: s.id,
+                  examination_title: s.examination_title,
+                  examination_type: s.examination_type,
+                  session_name: s.session_name,
+                  class_name: s.class_name,
+                  section_name: s.section_name,
+                  subject_name: s.subject_name,
+                  maximum_marks: s.maximum_marks,
+                  passing_marks: s.passing_marks,
+                  markStatus: s.markStatus,
+                }}
+              />
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {error && (
         <div className="p-4 rounded-md text-sm text-destructive bg-destructive/10 border border-destructive/20">
