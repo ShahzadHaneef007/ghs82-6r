@@ -273,7 +273,7 @@ export default function SubjectMarksCsvImport({
             </div>
           )}
 
-          {preview && !error && !result && (
+          {preview?.plan && !error && !result && (
             <div className="border border-border rounded-md p-3 bg-muted/50">
               <p className="text-xs font-medium mb-2">Preview</p>
               <div className="grid gap-2 text-xs">

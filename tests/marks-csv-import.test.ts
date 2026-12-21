@@ -265,12 +265,12 @@ describe("buildMarksImportPlan", () => {
   it("blocks locked subjects for non-admins", () => {
     const base = makeContext({
       isAdmin: false,
-      authorizedSubjectIds: ["es-math", "es-eng", "es-isl"],
+      authorizedSubjectIds: ["sub-math", "sub-eng", "sub-isl"],
     });
     const context: ResolvedMarksContext = {
       ...base,
       subjects: base.subjects.map((subject) =>
-        subject.examinationSubjectId === "es-isl"
+        subject.subjectId === "sub-isl"
           ? { ...subject, markStatus: "APPROVED" }
           : subject,
       ),
@@ -293,7 +293,7 @@ describe("buildMarksImportPlan", () => {
   it("blocks unauthorized subjects for non-admins", () => {
     const context = makeContext({
       isAdmin: false,
-      authorizedSubjectIds: ["es-math", "es-eng"],
+      authorizedSubjectIds: ["sub-math", "sub-eng"],
     });
     const plan = buildMarksImportPlan(
       parse(

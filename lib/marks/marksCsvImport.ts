@@ -478,7 +478,7 @@ export function buildMarksImportPlan(
       markStatus: subject.markStatus,
       authorized:
         context.authorizedSubjectIds === null ||
-        context.authorizedSubjectIds.includes(subject.examinationSubjectId),
+        context.authorizedSubjectIds.includes(subject.subjectId),
       locked:
         !context.isAdmin &&
         subject.markStatus !== "DRAFT" &&
