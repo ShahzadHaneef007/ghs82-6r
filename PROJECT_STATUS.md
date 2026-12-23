@@ -1392,3 +1392,33 @@ pm run build: SUCCESS (66 routes compiled)
 
 **Deployment:** Pushed as commit `7313406` to `main`; Vercel auto-deploys. Teacher should hard refresh (`Ctrl + F5`) after deployment.
 
+
+---
+
+### Unpublish Marks Feature (2026-12-23)
+
+**Feature:** ADMIN can now unpublish a PUBLISHED subject, reverting it to RETURNED so the teacher can correct and resubmit. Reason required. Reverts to RETURNED (not APPROVED) so teacher can edit.
+
+**Implementation:**
+- New unpublishMarks server action in pp/(dashboard)/actions/marks/crud.ts (after publishMarks):
+  - Verifies ADMIN role server-side
+  - Requires mark_status === "PUBLISHED"
+  - Updates examination_subjects: mark_status='RETURNED', sets eturned_by/returned_at/return_reason, clears published_by/published_at
+  - Logs in marks_workflow_history (PUBLISHED → RETURNED with reason)
+  - Deletes any final result snapshot for that examination+class+section (cascade) so republish is required after correction
+  - Revalidates paths
+- Approval page (pp/(dashboard)/examinations/approval/page.tsx):
+  - Imported unpublishMarks
+  - Added unpublishDialogId, unpublishDialogTitle, unpublishReason state
+  - handleUnpublish + handleConfirmUnpublish handlers
+  - "Unpublish" button shown for PUBLISHED subjects
+  - Unpublish dialog with correction reason textarea + confirmation
+
+**Workflow after implementation:** DRAFT → SUBMITTED → APPROVED → PUBLISHED → (Unpublish) → RETURNED → (teacher edits) → SUBMITTED → ...
+
+**Verification:** 
+px tsc --noEmit clean; ESLint 0 errors; 
+pm run build succeeds.
+
+**Not yet pushed** — awaiting owner confirmation before git push.
+

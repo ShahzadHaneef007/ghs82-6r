@@ -37,6 +37,7 @@ import {
   approveMarks,
   returnMarks,
   publishMarks,
+  unpublishMarks,
   getMarksWorkflowStatus,
 } from "@/app/(dashboard)/actions/marks/crud";
 import {
@@ -120,6 +121,9 @@ export default function ApprovalDashboardPage() {
   const [returnReason, setReturnReason] = useState("");
   const [approveDialogId, setApproveDialogId] = useState<string | null>(null);
   const [publishDialogId, setPublishDialogId] = useState<string | null>(null);
+  const [unpublishDialogId, setUnpublishDialogId] = useState<string | null>(null);
+  const [unpublishDialogTitle, setUnpublishDialogTitle] = useState("");
+  const [unpublishReason, setUnpublishReason] = useState("");
   const [historyDialogId, setHistoryDialogId] = useState<string | null>(null);
   const [historyDialogTitle, setHistoryDialogTitle] = useState("");
   const [history, setHistory] = useState<Array<{
@@ -315,6 +319,40 @@ export default function ApprovalDashboardPage() {
       toast.error(err instanceof Error ? err.message : "Failed to publish results.");
     } finally {
       setProcessing((prev) => { const next = new Set(prev); next.delete(publishDialogId); return next; });
+    }
+  };
+
+  const handleUnpublish = (id: string, title: string) => {
+    setUnpublishDialogId(id);
+    setUnpublishDialogTitle(title);
+    setUnpublishReason("");
+  };
+
+  const handleConfirmUnpublish = async () => {
+    if (!unpublishDialogId) return;
+    if (!unpublishReason.trim()) {
+      toast.error("A correction reason is required.");
+      return;
+    }
+    setProcessing((prev) => new Set([...prev, unpublishDialogId]));
+    try {
+      const result = await unpublishMarks({
+        examinationSubjectId: unpublishDialogId,
+        reason: unpublishReason.trim(),
+        unpublishedBy: "",
+      });
+      if (result.success) {
+        toast.success("Marks unpublished and returned to teacher.");
+        setUnpublishDialogId(null);
+        setUnpublishReason("");
+        navigate(window.location.pathname + "?" + queryString());
+      } else {
+        toast.error(result.error || "Failed to unpublish marks.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to unpublish marks.");
+    } finally {
+      setProcessing((prev) => { const next = new Set(prev); next.delete(unpublishDialogId); return next; });
     }
   };
 
@@ -615,6 +653,22 @@ export default function ApprovalDashboardPage() {
                               Publish
                             </Button>
                           )}
+                          {s.mark_status === "PUBLISHED" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                handleUnpublish(
+                                  s.id,
+                                  s.examination_title + " &bull; " + s.subject_name,
+                                )
+                              }
+                              disabled={processing.has(s.id)}
+                              className={processing.has(s.id) ? "opacity-50" : ""}
+                            >
+                              Unpublish
+                            </Button>
+                          )}
                           <Button
                             size="sm"
                             variant="outline"
@@ -693,7 +747,34 @@ export default function ApprovalDashboardPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Publish Final Results Dialog */}
+      {/* Unpublish Marks Dialog */}
+      <Dialog open={unpublishDialogId !== null} onOpenChange={(open) => { if (!open) setUnpublishDialogId(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Unpublish Marks</DialogTitle>
+            <DialogDescription>
+              Unpublish &ldquo;{unpublishDialogTitle}&rdquo; and return it to the teacher for correction.
+              A correction reason is required. This will also remove any published final result snapshot for this class-section, so final results must be republished after correction.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="unpublish-reason">Correction Reason</Label>
+            <Textarea
+              id="unpublish-reason"
+              value={unpublishReason}
+              onChange={(e) => setUnpublishReason(e.target.value)}
+              placeholder="Explain why the marks are being unpublished..."
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button onClick={() => { setUnpublishDialogId(null); setUnpublishReason(""); }}>Cancel</Button>
+            <Button onClick={handleConfirmUnpublish} disabled={!unpublishReason.trim() || processing.has(unpublishDialogId || "")} className="bg-orange-600 hover:bg-orange-700">
+              {processing.has(unpublishDialogId || "") ? "Unpublishing..." : "Unpublish Marks"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={finalPublishGroup !== null} onOpenChange={(open) => { if (!open) setFinalPublishGroup(null); }}>
         <DialogContent>
           <DialogHeader>

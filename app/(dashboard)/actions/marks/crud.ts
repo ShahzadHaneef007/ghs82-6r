@@ -1193,6 +1193,120 @@ export async function publishMarks({
 }
 
 /**
+ * ADMIN unpublishes published marks, reverting to RETURNED so the teacher
+ * can correct and resubmit. Requires a reason. Also deletes any final
+ * result snapshot for this examination+class+section so republish is
+ * required after correction.
+ */
+export async function unpublishMarks({
+  examinationSubjectId,
+  reason,
+  unpublishedBy,
+}: {
+  examinationSubjectId: string;
+  reason: string;
+  unpublishedBy: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const supabase = createClient();
+
+  if (!supabase) {
+    return { success: false, error: "Supabase is not configured." };
+  }
+
+  void unpublishedBy;
+
+  // Verify ADMIN role
+  const {
+    data: { user: authUser },
+    error: authError,
+  } = await supabase.auth.getUser();
+  if (authError || !authUser) {
+    return { success: false, error: "Authentication required." };
+  }
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("id, role")
+    .eq("id", authUser.id)
+    .single();
+
+  if (!profile || profile.role !== "ADMIN") {
+    return { success: false, error: "Only administrators can unpublish marks." };
+  }
+
+  if (!reason || reason.trim().length === 0) {
+    return { success: false, error: "A correction reason is required when unpublishing marks." };
+  }
+
+  // Fetch the examination subject
+  const { data: examSubject, error: esError } = await supabase
+    .from("examination_subjects")
+    .select("id, mark_status, examination_id, class_id, section_id")
+    .eq("id", examinationSubjectId)
+    .single();
+
+  if (esError || !examSubject) {
+    return { success: false, error: "Examination subject not found." };
+  }
+
+  const es = examSubject as Record<string, unknown>;
+  const currentStatus = (es.mark_status as string | null) || "DRAFT";
+
+  if (currentStatus !== "PUBLISHED") {
+    return {
+      success: false,
+      error: `Cannot unpublish marks with status "${currentStatus}". Marks must be PUBLISHED.`,
+    };
+  }
+
+  const now = new Date().toISOString();
+  const examinationId = String(es.examination_id);
+  const classId = String(es.class_id);
+  const sectionId = String(es.section_id);
+
+  // Update status to RETURNED
+  const { error: updateError } = await supabase
+    .from("examination_subjects")
+    .update({
+      mark_status: "RETURNED",
+      returned_by: authUser.id,
+      returned_at: now,
+      return_reason: reason.trim(),
+      published_by: null,
+      published_at: null,
+    })
+    .eq("id", examinationSubjectId);
+
+  if (updateError) {
+    return { success: false, error: updateError.message };
+  }
+
+  // Record workflow history
+  await supabase.from("marks_workflow_history").insert({
+    examination_subject_id: examinationSubjectId,
+    from_status: "PUBLISHED",
+    to_status: "RETURNED",
+    changed_by: authUser.id,
+    change_reason: reason.trim(),
+    changed_at: now,
+  });
+
+  // Delete any final result snapshot for this examination+class+section
+  // so republish is required after correction.
+  await supabase
+    .from("examination_result_snapshot")
+    .delete()
+    .eq("examination_id", examinationId)
+    .eq("class_id", classId)
+    .eq("section_id", sectionId);
+
+  revalidatePath("/examinations/my");
+  revalidatePath("/examinations/approval");
+  revalidatePath(`/marks/entry/${examinationSubjectId}`);
+  return { success: true };
+}
+
+/**
  * Get the workflow status and history for an examination subject.
  */
 export async function getMarksWorkflowStatus({
