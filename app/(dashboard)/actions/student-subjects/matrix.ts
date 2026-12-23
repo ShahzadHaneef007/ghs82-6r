@@ -132,38 +132,42 @@ export async function getStudentSubjectMatrix({
         .map((a) => String(a.subject_id)),
     );
 
-    // Effective subjects = class subjects ∪ ADD, minus EXCLUDE
-    const effectiveSubjectIds = new Set<string>();
-    for (const [sid] of classSubjectMap) {
-      if (!excludedSet.has(sid)) effectiveSubjectIds.add(sid);
-    }
-    for (const sid of addedSet) {
-      effectiveSubjectIds.add(sid);
-    }
-
-    // Build subject list with checked state
-    const subjects = Array.from(effectiveSubjectIds).map((sid) => {
+    // Build subject list - ALL class subjects shown as checkboxes.
+    // Excluded subjects appear as unchecked so the user can re-check them.
+    const subjects = Array.from(classSubjectMap.keys()).map((sid) => {
+      const isExcluded = excludedSet.has(sid);
       const isAdded = addedSet.has(sid);
       const classSubjectName = classSubjectMap.get(sid);
-      const addedSubject = studentAssigns.find(
-        (a) => String(a.subject_id) === sid && a.assignment_type === "ADD",
-      );
-      const addedSubjectsRel = addedSubject?.subjects as Record<string, unknown> | null;
-      const name = classSubjectName || (addedSubjectsRel?.name as string | null) || null;
-      // Find name from allSubjects if still null
       const fallbackName = allSubjects.find((sub) => sub.id === sid)?.name || null;
       return {
         id: sid,
-        name: name || fallbackName,
-        checked: true, // effective subjects are checked by default
+        name: classSubjectName || fallbackName,
+        checked: !isExcluded, // excluded subjects show as unchecked
         source: isAdded ? ("student" as const) : ("class" as const),
       };
     });
 
-    // Available subjects = all subjects not in effective set
-    const availableSubjects = allSubjects.filter(
-      (sub) => !effectiveSubjectIds.has(sub.id),
-    );
+    // Add student-added subjects that aren't already class subjects
+    for (const sid of addedSet) {
+      if (!classSubjectMap.has(sid)) {
+        const addedSubject = studentAssigns.find(
+          (a) => String(a.subject_id) === sid && a.assignment_type === "ADD",
+        );
+        const addedSubjectsRel = addedSubject?.subjects as Record<string, unknown> | null;
+        const name = (addedSubjectsRel?.name as string | null) ||
+          allSubjects.find((sub) => sub.id === sid)?.name || null;
+        subjects.push({
+          id: sid,
+          name,
+          checked: true,
+          source: "student" as const,
+        });
+      }
+    }
+
+    // Available subjects = subjects not yet assigned to this student at all
+    const assignedIds = new Set(subjects.map((s) => s.id));
+    const availableSubjects = allSubjects.filter((sub) => !assignedIds.has(sub.id));
 
     return {
       id: studentId,
