@@ -39,7 +39,7 @@ export async function getStudentSubjectMatrix({
   // Fetch active students in this class-section-session
   let studentQuery = supabase
     .from("students")
-    .select("id, first_name, last_name, father_name, class_id, section_id, classes (name), sections (name)")
+    .select("id, first_name, last_name, father_name, class_id, section_id")
     .eq("class_id", classId)
     .eq("academic_session_id", academicSessionId)
     .eq("status", "ACTIVE")
@@ -56,6 +56,25 @@ export async function getStudentSubjectMatrix({
 
   const students = (studentsData || []) as Array<Record<string, unknown>>;
   const studentIds = students.map((s) => String(s.id));
+
+  // Fetch classes and sections separately to avoid ambiguous FK embeds
+  const { data: classesData } = await supabase
+    .from("classes")
+    .select("id, name")
+    .eq("id", classId);
+
+  const className = ((classesData || [])[0] as Record<string, unknown> | undefined)?.name as string | null;
+
+  const sectionIdFilter = sectionId || "";
+  const { data: sectionsData } = await supabase
+    .from("sections")
+    .select("id, name")
+    .eq("id", sectionIdFilter);
+
+  const sectionNames = new Map<string, string | null>();
+  for (const sec of (sectionsData || []) as Array<Record<string, unknown>>) {
+    sectionNames.set(String(sec.id), sec.name as string | null);
+  }
 
   // Fetch class subjects
   const { data: classSubjectsData } = await supabase
@@ -95,10 +114,8 @@ export async function getStudentSubjectMatrix({
   );
 
   // Build matrix
-  const matrixStudents: MatrixStudent[] = students.map((s) => {
+    const matrixStudents: MatrixStudent[] = students.map((s) => {
     const studentId = String(s.id);
-    const classesRel = s.classes as Record<string, unknown> | null;
-    const sectionsRel = s.sections as Record<string, unknown> | null;
 
     // Gather this student's assignments
     const studentAssigns = studentAssignments.filter(
@@ -154,9 +171,9 @@ export async function getStudentSubjectMatrix({
       last_name: (s.last_name as string | null) || null,
       father_name: (s.father_name as string | null) || null,
       class_id: String(s.class_id),
-      class_name: (classesRel?.name as string | null) || null,
+      class_name: className,
       section_id: s.section_id ? String(s.section_id) : null,
-      section_name: (sectionsRel?.name as string | null) || null,
+      section_name: s.section_id ? sectionNames.get(String(s.section_id)) ?? null : null,
       subjects,
       availableSubjects,
     };
