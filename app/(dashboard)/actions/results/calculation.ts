@@ -1600,6 +1600,15 @@ export async function getResultOverview({
   const highestPercentage = percentages.length > 0 ? Math.max(...percentages) : null;
   const lowestPercentage = percentages.length > 0 ? Math.min(...percentages) : null;
 
+  allStudentResults.sort((a, b) => {
+    const ra = a.roll_number || "";
+    const rb = b.roll_number || "";
+    const na = parseInt(ra, 10);
+    const nb = parseInt(rb, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+    return ra.localeCompare(rb, undefined, { numeric: true, sensitivity: "base" });
+  });
+
   return {
     overview: {
       total_students: allStudentResults.length,
