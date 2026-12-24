@@ -401,7 +401,7 @@ export async function getStudentsForSectionAndExam({
       total_failed_subjects,
       total_absent_subjects,
       total_pending_subjects,
-      total_subjects,
+      total_subjects
     `,
     )
     .eq("snapshot_id", snapshotId);
