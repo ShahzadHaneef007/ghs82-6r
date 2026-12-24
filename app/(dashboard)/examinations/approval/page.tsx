@@ -42,6 +42,7 @@ import {
 } from "@/app/(dashboard)/actions/marks/crud";
 import {
   listPublishableClassSections,
+  getPublishedSnapshots,
   publishCalculationResults,
   type PublishableClassSection,
 } from "@/app/(dashboard)/actions/results/calculation";
@@ -139,6 +140,7 @@ export default function ApprovalDashboardPage() {
   }>>([]);
   const [processing, setProcessing] = useState<Set<string>>(new Set());
   const [publishableGroups, setPublishableGroups] = useState<PublishableClassSection[]>([]);
+  const [publishedSnapshots, setPublishedSnapshots] = useState<Array<{ examination_id: string; class_id: string; section_id: string }>>([]);
   const [finalPublishGroup, setFinalPublishGroup] = useState<PublishableClassSection | null>(null);
 
   // Check admin role via server
@@ -193,6 +195,10 @@ export default function ApprovalDashboardPage() {
           } else {
             setPublishableGroups(pubGroups || []);
           }
+        }
+        const { snapshots: snaps } = await getPublishedSnapshots({});
+        if (!ignore) {
+          setPublishedSnapshots(snaps || []);
         }
       } catch (err) {
         if (!ignore) {
@@ -597,6 +603,50 @@ export default function ApprovalDashboardPage() {
         </Card>
       )}
 
+      {publishedSnapshots.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Published Final Results (Unpublish)</CardTitle>
+            <CardDescription>
+              Delete a final result snapshot to re-publish with updated calculations.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-2">
+            {publishedSnapshots.map((s) => (
+              <div key={`${s.examination_id}:${s.class_id}:${s.section_id}`} className="flex items-center justify-between border rounded p-2">
+                <span className="text-sm">
+                  {s.examination_id} • {s.class_id} • {s.section_id}
+                </span>
+                <Button
+                  size="sm"
+                  variant="destructive"
+                  onClick={async () => {
+                    if (!confirm("Unpublish final results for this class-section?")) return;
+                    const key = `${s.examination_id}:${s.class_id}:${s.section_id}`;
+                    setProcessing((prev) => new Set([...prev, key]));
+                    const { unpublishFinalResults } = await import("@/app/(dashboard)/actions/results/calculation");
+                    const res = await unpublishFinalResults({
+                      examination_id: s.examination_id,
+                      class_id: s.class_id,
+                      section_id: s.section_id,
+                    });
+                    setProcessing((prev) => { const n = new Set(prev); n.delete(key); return n; });
+                    if (res.success) {
+                      toast.success("Unpublished.");
+                      window.location.reload();
+                    } else {
+                      toast.error(res.error || "Unpublish failed.");
+                    }
+                  }}
+                  disabled={processing.has(`${s.examination_id}:${s.class_id}:${s.section_id}`)}
+                >
+                  Unpublish
+                </Button>
+              </div>
+            ))}
+          </CardContent>
+        </Card>
+      )}
       <Card>
         <CardHeader>
           <CardTitle>Subjects Requiring Review</CardTitle>

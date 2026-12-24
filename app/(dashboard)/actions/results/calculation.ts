@@ -1633,6 +1633,42 @@ export interface PublishableClassSection {
  * PUBLISHED and for which no final result snapshot exists yet.
  * ADMIN-only. Used by the approval dashboard to offer final publication.
  */
+export async function unpublishFinalResults({
+  examination_id,
+  class_id,
+  section_id,
+}: {
+  examination_id: string;
+  class_id: string;
+  section_id: string;
+}): Promise<{ success: boolean; error?: string }> {
+  const supabase = createClient();
+  if (!supabase) return { success: false, error: "Supabase is not configured." };
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Authentication required." };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  if (profile?.role !== "ADMIN") {
+    return { success: false, error: "Admin access required." };
+  }
+
+  const { error } = await supabase
+    .from("examination_result_snapshot")
+    .delete()
+    .eq("examination_id", examination_id)
+    .eq("class_id", class_id)
+    .eq("section_id", section_id);
+
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath("/examinations/approval");
+  return { success: true };
+}
 export async function listPublishableClassSections(): Promise<{
   groups: PublishableClassSection[];
   error: string | null;
