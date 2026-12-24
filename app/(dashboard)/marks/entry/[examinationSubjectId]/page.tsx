@@ -306,6 +306,28 @@ export default function MarksEntryPage() {
       setCsvResult(result);
       setCsvFile(null);
       toast.success(`Imported ${result.saved} mark(s).`);
+      // Reload students and summary to reflect imported marks
+      try {
+        const { students: stds } = await getStudentsForMarkEntry({ examinationSubjectId });
+        if (stds) {
+          setStudents(stds);
+          const initialData: Record<string, FormValue> = {};
+          stds.forEach((s) => {
+            initialData[s.student_id] = {
+              obtained_marks: s.obtained_marks ?? null,
+              is_absent: s.is_absent,
+            };
+          });
+          setFormData(initialData);
+        }
+        const { totalStudents, marksEntered, marksPending, error: summaryError } =
+          await getMarksSummary({ examinationSubjectId });
+        if (!summaryError) {
+          setSummary({ totalStudents, marksEntered, marksPending });
+        }
+      } catch {
+        // ignore reload errors
+      }
     } catch (err) {
       setCsvError(err instanceof Error ? err.message : "Failed to import CSV.");
       toast.error("Failed to import CSV.");
