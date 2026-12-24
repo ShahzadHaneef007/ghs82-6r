@@ -32,7 +32,7 @@ export default function TeacherAssignmentsCsv() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [autoCreate, setAutoCreate] = useState(true);
-  const [syncMode, setSyncMode] = useState(false);
+  const [syncMode, setSyncMode] = useState(true);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -206,7 +206,8 @@ export default function TeacherAssignmentsCsv() {
             onChange={(event) => setSyncMode(event.target.checked)}
             disabled={busy}
           />
-          Sync mode: delete existing assignments for class+section combos in the CSV that are not in the import
+          Sync mode: update existing assignments and delete DB records for the
+          same class+section that are not in the imported list
         </label>
 
         {error && (
