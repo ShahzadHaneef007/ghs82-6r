@@ -47,7 +47,7 @@ export async function GET(request: Request): Promise<NextResponse> {
     if (classFilter) {
       const { data: classData } = await supabase
         .from("classes")
-        .select("id")
+        .select("id, name")
         .eq("name", classFilter)
         .eq("archived", false)
         .maybeSingle();
@@ -55,27 +55,22 @@ export async function GET(request: Request): Promise<NextResponse> {
     }
 
     if (sectionFilter) {
-      const { data: sectionData } = await supabase
+      let sectionQuery = supabase
         .from("sections")
-        .select("id")
+        .select("id, name")
         .eq("name", sectionFilter)
-        .eq("archived", false)
-        .maybeSingle();
+        .eq("archived", false);
+      if (classId) {
+        sectionQuery = sectionQuery.eq("class_id", classId);
+      }
+      const { data: sectionData } = await sectionQuery.maybeSingle();
       sectionId = sectionData?.id ?? null;
     }
 
+    // Fetch teacher assignments without embeds
     let query = supabase
       .from("teacher_assignments")
-      .select(
-        `
-        created_at,
-        profiles!teacher_assignments_teacher_id_fkey (full_name),
-        classes!teacher_assignments_class_id_fkey (name),
-        sections!teacher_assignments_section_id_fkey (name),
-        subjects!teacher_assignments_subject_id_fkey (name),
-        academic_sessions!teacher_assignments_academic_session_id_fkey (name)
-      `,
-      )
+      .select("*, teacher_id, class_id, section_id, subject_id, academic_session_id, status, created_at")
       .eq("status", "ACTIVE")
       .order("created_at", { ascending: true });
 
@@ -95,18 +90,106 @@ export async function GET(request: Request): Promise<NextResponse> {
       );
     }
 
-    const csvRows: TeacherAssignmentCsvRow[] = ((rows || []) as Array<{
-      profiles?: Array<{ full_name: string | null }> | null;
-      classes?: Array<{ name: string | null }> | null;
-      sections?: Array<{ name: string | null }> | null;
-      subjects?: Array<{ name: string | null }> | null;
-      academic_sessions?: Array<{ name: string | null }> | null;
-    }>).map((row) => ({
-      teacher: row.profiles?.[0]?.full_name ?? "",
-      class: row.classes?.[0]?.name ?? "",
-      section: row.sections?.[0]?.name ?? "",
-      subject: row.subjects?.[0]?.name ?? "",
-      academic_session: row.academic_sessions?.[0]?.name ?? "",
+    const assignmentRows = (rows || []) as Array<Record<string, unknown>>;
+
+    if (assignmentRows.length === 0) {
+      const csv = buildTeacherAssignmentsExportCsv([], 5);
+      return new NextResponse(csv, {
+        status: 200,
+        headers: {
+          "Content-Type": "text/csv; charset=utf-8",
+          "Content-Disposition": 'attachment; filename="teacher_assignments_export.csv"',
+          "Cache-Control": "no-store",
+        },
+      });
+    }
+
+    // Collect IDs for related lookups
+    const teacherIds = Array.from(
+      new Set(assignmentRows.map((r) => String(r.teacher_id)).filter(Boolean)),
+    );
+    const classIds = Array.from(
+      new Set(assignmentRows.map((r) => String(r.class_id)).filter(Boolean)),
+    );
+    const sectionIds = Array.from(
+      new Set(assignmentRows.map((r) => String(r.section_id)).filter(Boolean)),
+    );
+    const subjectIds = Array.from(
+      new Set(
+        assignmentRows
+          .map((r) => String(r.subject_id))
+          .filter((v): v is string => Boolean(v) && v !== "null"),
+      ),
+    );
+    const sessionIds = Array.from(
+      new Set(
+        assignmentRows.map((r) => String(r.academic_session_id)).filter(Boolean),
+      ),
+    );
+
+    // Fetch related data separately (more reliable than embeds)
+    const [teachersRes, classesRes, sectionsRes, subjectsRes, sessionsRes] =
+      await Promise.all([
+        teacherIds.length > 0
+          ? supabase.from("profiles").select("id, full_name").in("id", teacherIds)
+          : Promise.resolve({ data: [] }),
+        classIds.length > 0
+          ? supabase.from("classes").select("id, name").in("id", classIds)
+          : Promise.resolve({ data: [] }),
+        sectionIds.length > 0
+          ? supabase.from("sections").select("id, name").in("id", sectionIds)
+          : Promise.resolve({ data: [] }),
+        subjectIds.length > 0
+          ? supabase.from("subjects").select("id, name").in("id", subjectIds)
+          : Promise.resolve({ data: [] }),
+        sessionIds.length > 0
+          ? supabase
+              .from("academic_sessions")
+              .select("id, name")
+              .in("id", sessionIds)
+          : Promise.resolve({ data: [] }),
+      ]);
+
+    const teachers = new Map(
+      ((teachersRes.data || []) as Array<Record<string, unknown>>).map((t) => [
+        String(t.id),
+        String(t.full_name || ""),
+      ]),
+    );
+    const classesMap = new Map(
+      ((classesRes.data || []) as Array<Record<string, unknown>>).map((c) => [
+        String(c.id),
+        String(c.name || ""),
+      ]),
+    );
+    const sectionsMap = new Map(
+      ((sectionsRes.data || []) as Array<Record<string, unknown>>).map((s) => [
+        String(s.id),
+        String(s.name || ""),
+      ]),
+    );
+    const subjectsMap = new Map(
+      ((subjectsRes.data || []) as Array<Record<string, unknown>>).map((s) => [
+        String(s.id),
+        String(s.name || ""),
+      ]),
+    );
+    const sessionsMap = new Map(
+      ((sessionsRes.data || []) as Array<Record<string, unknown>>).map((s) => [
+        String(s.id),
+        String(s.name || ""),
+      ]),
+    );
+
+    const csvRows: TeacherAssignmentCsvRow[] = assignmentRows.map((row) => ({
+      teacher: teachers.get(String(row.teacher_id)) || "",
+      class: classesMap.get(String(row.class_id)) || "",
+      section: sectionsMap.get(String(row.section_id)) || "",
+      subject:
+        row.subject_id === null || row.subject_id === undefined
+          ? ""
+          : subjectsMap.get(String(row.subject_id)) || "",
+      academic_session: sessionsMap.get(String(row.academic_session_id)) || "",
     }));
 
     const csv = buildTeacherAssignmentsExportCsv(csvRows, 5);
