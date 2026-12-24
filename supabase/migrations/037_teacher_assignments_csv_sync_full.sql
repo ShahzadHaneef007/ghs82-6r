@@ -308,7 +308,7 @@ begin
           and not exists (
             select 1
             from jsonb_array_elements(v_resolved) as ir2(item2)
-            where ta.teacher_id = (ir2.item->>'teacher_id')::uuid
+            where ta.teacher_id = (ir2.item2->>'teacher_id')::uuid
               and ta.subject_id is not distinct from (ir2.item->>'subject_id')::uuid
               and ta.class_id = (ir2.item->>'class_id')::uuid
               and ta.section_id = (ir2.item->>'section_id')::uuid
