@@ -25,9 +25,6 @@ export function sanitizeFilename(value: string | null | undefined): string {
 
 export function sortForReport<T extends { rank: number | null; roll_number: string | null; student_name: string | null }>(rows: T[]): T[] {
   return [...rows].sort((a, b) => {
-    if (a.rank !== null && b.rank !== null && a.rank !== b.rank) return a.rank - b.rank;
-    if (a.rank !== null && b.rank === null) return -1;
-    if (a.rank === null && b.rank !== null) return 1;
     const ra = a.roll_number || "";
     const rb = b.roll_number || "";
     const na = parseInt(ra, 10);
