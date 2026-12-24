@@ -510,25 +510,17 @@ export async function resolveMarksCsvContext(params: {
 
   let authorizedSubjectIds: string[] | null = null;
   if (user.role !== "ADMIN") {
-    let teacherAssignmentsQuery = supabase
-      .from("teacher_assignments")
-      .select("subject_id")
-      .eq("teacher_id", user.id)
-      .eq("class_id", classId)
-      .eq("academic_session_id", sessionId)
-      .in(
-        "subject_id",
-        subjects.map((subject) => subject.subjectId),
-      );
-
-    if (sectionId) {
-      teacherAssignmentsQuery = teacherAssignmentsQuery.eq("section_id", sectionId);
-    } else {
-      teacherAssignmentsQuery = teacherAssignmentsQuery.is("section_id", null);
-    }
-
     const { data: teacherAssignments, error: teacherAssignmentsError } =
-      await teacherAssignmentsQuery;
+      await supabase
+        .from("teacher_assignments")
+        .select("subject_id, section_id")
+        .eq("teacher_id", user.id)
+        .eq("class_id", classId)
+        .eq("academic_session_id", sessionId)
+        .in(
+          "subject_id",
+          subjects.map((subject) => subject.subjectId),
+        );
 
     if (teacherAssignmentsError) {
       return {
@@ -538,9 +530,13 @@ export async function resolveMarksCsvContext(params: {
       };
     }
 
-    authorizedSubjectIds = (teacherAssignments || []).map((row) =>
-      asString(asRecord(row).subject_id),
-    );
+    authorizedSubjectIds = (teacherAssignments || [])
+      .filter((row) => {
+        const r = asRecord(row);
+        const taSection = asString(r.section_id);
+        return taSection === "" || taSection === sectionId;
+      })
+      .map((row) => asString(asRecord(row).subject_id));
     if (authorizedSubjectIds.length === 0) {
       return {
         ok: false,
