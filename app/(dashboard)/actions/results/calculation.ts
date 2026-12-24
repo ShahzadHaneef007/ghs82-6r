@@ -731,8 +731,8 @@ export async function calculateResults({
       } else if (evaluated.result_status === "PENDING") {
         pendingSubjects++;
       } else if (evaluated.valid) {
-        // Totals accumulate numeric (valid) marks only; ABSENT/PENDING
-        // contribute to neither total and are never treated as zero.
+        // Totals accumulate max marks for all entered subjects; ABSENT
+        // contributes max marks (obtained 0); PENDING contributes nothing.
         totalMaxMarks += maxMarks;
         totalObtainedMarks += obtainedMarks as number;
         if (evaluated.result_status === "PASS") {
