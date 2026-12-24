@@ -137,16 +137,28 @@ export async function getPublishedSessionsPublic(): Promise<{
   // Only keep sessions that have published snapshots
   const sessionIds = (data || []).map((s) => s.id);
   let sessions = (data || []) as PublicSession[];
+  let publishedSessionIds = new Set<string>();
   if (sessionIds.length > 0) {
     const { data: snapshots } = await supabase
       .from("examination_result_snapshot")
-      .select("academic_session_id")
+      .select("academic_session_id, examination_id")
       .not("published_at", "is", null);
-    const publishedSessionIds = new Set(
-      (snapshots || [])
-        .map((s) => s.academic_session_id)
-        .filter(Boolean),
-    );
+    // Resolve session ids from snapshots, falling back to examination lookup
+    const examIds = (snapshots || []).map((s) => s.examination_id).filter(Boolean);
+    let examSessionMap = new Map<string, string>();
+    if (examIds.length > 0) {
+      const { data: exams } = await supabase
+        .from("examinations")
+        .select("id, academic_session_id")
+        .in("id", examIds);
+      (exams || []).forEach((e) => {
+        if (e.academic_session_id) examSessionMap.set(String(e.id), String(e.academic_session_id));
+      });
+    }
+    for (const s of snapshots || []) {
+      const sid = s.academic_session_id || examSessionMap.get(String(s.examination_id));
+      if (sid) publishedSessionIds.add(String(sid));
+    }
     sessions = sessions.filter((s) => publishedSessionIds.has(s.id));
   }
 
