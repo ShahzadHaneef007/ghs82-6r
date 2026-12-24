@@ -379,15 +379,21 @@ export async function batchSaveMarks(
     // Get section from the examination subject itself
     const sectionId = String((examSubject as Record<string, unknown>).section_id || "") || null;
 
-    const { data: assignment } = await supabase
+    let assignmentQuery = supabase
       .from("teacher_assignments")
       .select("id")
       .eq("teacher_id", authUser.id)
       .eq("class_id", examSubject.class_id)
-      .eq("section_id", sectionId || "")
       .eq("subject_id", examSubject.subject_id)
-      .eq("academic_session_id", examination.academic_session_id)
-      .maybeSingle();
+      .eq("academic_session_id", examination.academic_session_id);
+
+    if (sectionId) {
+      assignmentQuery = assignmentQuery.eq("section_id", sectionId);
+    } else {
+      assignmentQuery = assignmentQuery.is("section_id", null);
+    }
+
+    const { data: assignment } = await assignmentQuery.maybeSingle();
 
     if (!assignment) {
       return {
