@@ -85,10 +85,10 @@ describe("determineOverallStatus", () => {
     );
   });
 
-  it("is PASS when one subject is absent and the rest pass (absent does not fail)", () => {
+  it("is FAIL when one subject is absent (absent fails overall)", () => {
     assert.equal(
       determineOverallStatus({ total_subjects: 5, pending_subjects: 0, absent_subjects: 1, failed_subjects: 0 }),
-      "PASS",
+      "FAIL",
     );
   });
 

@@ -726,6 +726,8 @@ export async function calculateResults({
 
       if (evaluated.result_status === "ABSENT") {
         absentSubjects++;
+        totalMaxMarks += maxMarks;
+        // obtained contributes 0
       } else if (evaluated.result_status === "PENDING") {
         pendingSubjects++;
       } else if (evaluated.valid) {

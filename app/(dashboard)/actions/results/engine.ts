@@ -96,7 +96,7 @@ export function determineOverallStatus(input: {
   if (absent_subjects === total_subjects) {
     return "ABSENT_ALL";
   }
-  if (failed_subjects > 0) {
+  if (failed_subjects > 0 || absent_subjects > 0) {
     return "FAIL";
   }
   return "PASS";
