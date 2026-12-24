@@ -1479,3 +1479,38 @@ The RPC now accepts p_sync boolean default false. Sync mode is fully functional:
 
 No further action required.
 
+
+---
+
+## Migration Reconciliation Report (investigation only)
+
+### Local migration inventory
+- 37 migration files present (001–037), including duplicates: 030_announcements.sql, 030_backfill_subject_name.sql, 030_public_students_read.sql.
+- Foundational tables created by:
+  - 001: profiles, teacher_assignments
+  - 002: academic_sessions, classes, sections, subjects, class_subjects
+  - 003: students
+  - 005: examinations
+  - 007: marks
+  - 021: examination_result_snapshot, examination_student_result, examination_subject_result, grading config
+- No local supabase/config.toml or .supabase/project-ref found in this worktree.
+
+### Remote error
+- Applying 029_public_results_read.sql failed: elation "public.examinations" does not exist.
+- This implies migration 005 (which creates examinations) was never applied (or was dropped) on the remote, contradicting the claim that 017–021 were applied.
+
+### Classification (cannot verify remotely without SQL access)
+- 001–005: Unknown / cannot verify (foundational tables missing per error).
+- 006–037: Unknown / cannot verify.
+- No remote DB access was available during this investigation.
+
+### Safe recovery plan (manual)
+1. Run the read-only queries in supabase/verify_remote.sql in the Supabase SQL Editor.
+2. Compare returned tables with migration history.
+3. Apply missing foundational migrations (001–005 minimum) in order, using CREATE TABLE IF NOT EXISTS (already idempotent).
+4. Then apply 006–037 in order, skipping any already-applied ones.
+5. Never drop or reset; all migrations use IF NOT EXISTS / IF EXISTS guards.
+6. Re-run 029 and 030 after foundational tables exist.
+
+### Files added
+- supabase/verify_remote.sql (read-only inspection queries)
