@@ -510,18 +510,25 @@ export async function resolveMarksCsvContext(params: {
 
   let authorizedSubjectIds: string[] | null = null;
   if (user.role !== "ADMIN") {
+    let teacherAssignmentsQuery = supabase
+      .from("teacher_assignments")
+      .select("subject_id")
+      .eq("teacher_id", user.id)
+      .eq("class_id", classId)
+      .eq("academic_session_id", sessionId)
+      .in(
+        "subject_id",
+        subjects.map((subject) => subject.subjectId),
+      );
+
+    if (sectionId) {
+      teacherAssignmentsQuery = teacherAssignmentsQuery.eq("section_id", sectionId);
+    } else {
+      teacherAssignmentsQuery = teacherAssignmentsQuery.is("section_id", null);
+    }
+
     const { data: teacherAssignments, error: teacherAssignmentsError } =
-      await supabase
-        .from("teacher_assignments")
-        .select("subject_id")
-        .eq("teacher_id", user.id)
-        .eq("class_id", classId)
-        .eq("section_id", sectionId)
-        .eq("academic_session_id", sessionId)
-        .in(
-          "subject_id",
-          subjects.map((subject) => subject.subjectId),
-        );
+      await teacherAssignmentsQuery;
 
     if (teacherAssignmentsError) {
       return {
