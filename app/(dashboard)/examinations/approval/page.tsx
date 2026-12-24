@@ -685,11 +685,33 @@ export default function ApprovalDashboardPage() {
                               </Button>
                             </>
                           )}
-                          {s.mark_status === "RETURNED" && (
-                            <span className="text-xs text-muted-foreground">
-                              Awaiting teacher correction
-                            </span>
-                          )}
+                           {s.mark_status === "RETURNED" && (
+                             <>
+                               <span className="text-xs text-muted-foreground">
+                                 Awaiting teacher correction
+                               </span>
+                               <Button
+                                 size="sm"
+                                 variant="destructive"
+                                 onClick={async () => {
+                                   if (!confirm("Delete this examination subject and its marks?")) return;
+                                   setProcessing((prev) => new Set(prev).add(s.id));
+                                   const { deleteExaminationSubject } = await import("@/app/(dashboard)/actions/examinations/crud");
+                                   const res = await deleteExaminationSubject(s.id);
+                                   setProcessing((prev) => { const n = new Set(prev); n.delete(s.id); return n; });
+                                   if (res.success) {
+                                     toast.success("Deleted.");
+                                     window.location.reload();
+                                   } else {
+                                     toast.error(res.error || "Delete failed.");
+                                   }
+                                 }}
+                                 disabled={processing.has(s.id)}
+                               >
+                                 Delete
+                               </Button>
+                             </>
+                           )}
                           {s.mark_status === "APPROVED" && (
                             <Button
                               size="sm"

@@ -623,6 +623,44 @@ export async function closeExamination(
 /**
  * Delete an examination (only if DRAFT)
  */
+export async function deleteExaminationSubject(
+  id: string,
+): Promise<{ success: boolean; error?: string }> {
+  const supabase = createClient();
+  if (!supabase) return { success: false, error: "Supabase is not configured." };
+
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) return { success: false, error: "Authentication required." };
+
+  const { data: profile } = await supabase
+    .from("profiles")
+    .select("role")
+    .eq("id", user.id)
+    .single();
+  if (profile?.role !== "ADMIN") {
+    return { success: false, error: "Admin access required." };
+  }
+
+  const { error: marksError } = await supabase
+    .from("marks")
+    .delete()
+    .eq("examination_subject_id", id);
+  if (marksError) return { success: false, error: marksError.message };
+
+  const { error } = await supabase
+    .from("examination_subjects")
+    .delete()
+    .eq("id", id);
+  if (error) return { success: false, error: error.message };
+
+  revalidatePath("/examinations/approval");
+  revalidatePath("/examinations/my");
+  return { success: true };
+}
+
+/**
+ * Delete an examination (only if DRAFT)
+ */
 export async function deleteExamination(
   id: string,
 ): Promise<{ success: boolean; error?: string }> {
