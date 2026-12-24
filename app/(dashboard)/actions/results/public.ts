@@ -1,6 +1,6 @@
 "use server";
 
-import { createClient } from "@/lib/supabase/server";
+import { createClient, createServiceClient } from "@/lib/supabase/server";
 import { getReportSchoolInfo } from "@/app/(dashboard)/actions/settings/crud";
 import type { ExaminationSubjectResultSnapshot } from "@/types/index";
 
@@ -116,7 +116,7 @@ export async function getPublishedSessionsPublic(): Promise<{
   error: string | null;
   school: SchoolInfo | null;
 }> {
-  const supabase = createClient();
+  const supabase = createServiceClient();
   if (!supabase) {
     return { sessions: [], error: "Supabase is not configured.", school: null };
   }
@@ -173,7 +173,7 @@ export async function getPublishedExaminationsForSession({
   examinations: PublicExamination[];
   error: string | null;
 }> {
-  const supabase = createClient();
+  const supabase = createServiceClient();
   if (!supabase) {
     return { examinations: [], error: "Supabase is not configured." };
   }
@@ -223,7 +223,7 @@ export async function getClassesForExamination({
   classes: PublicClass[];
   error: string | null;
 }> {
-  const supabase = createClient();
+  const supabase = createServiceClient();
   if (!supabase) {
     return { classes: [], error: "Supabase is not configured." };
   }
@@ -267,7 +267,7 @@ export async function getSectionsForClassAndExam({
   sections: PublicSection[];
   error: string | null;
 }> {
-  const supabase = createClient();
+  const supabase = createServiceClient();
   if (!supabase) {
     return { sections: [], error: "Supabase is not configured." };
   }
@@ -314,7 +314,7 @@ export async function getStudentsForSectionAndExam({
   students: PublicStudentResult[];
   error: string | null;
 }> {
-  const supabase = createClient();
+  const supabase = createServiceClient();
   if (!supabase) {
     return { students: [], error: "Supabase is not configured." };
   }
@@ -507,7 +507,7 @@ export async function getStudentResultPublic({
   student: PublicStudentResult | null;
   error: string | null;
 }> {
-  const supabase = createClient();
+  const supabase = createServiceClient();
   if (!supabase) {
     return { student: null, error: "Supabase is not configured." };
   }
