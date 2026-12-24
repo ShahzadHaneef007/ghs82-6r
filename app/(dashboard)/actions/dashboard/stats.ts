@@ -27,16 +27,16 @@ export async function getDashboardStats(): Promise<{
 }> {
   const supabase = createClient();
   if (!supabase) {
-    return { stats: [], schoolName: "School Management System", isAdmin: false, error: "Supabase is not configured." };
+    return { stats: [], schoolName: "Govt. High School 82/6-R Sahiwal", isAdmin: false, error: "Supabase is not configured." };
   }
 
   const me = await getCurrentUser();
   if (!me) {
-    return { stats: [], schoolName: "School Management System", isAdmin: false, error: null };
+    return { stats: [], schoolName: "Govt. High School 82/6-R Sahiwal", isAdmin: false, error: null };
   }
 
   const isAdmin = me.role === "ADMIN";
-  const schoolName = "School Management System";
+  const schoolName = "Govt. High School 82/6-R Sahiwal";
   const today = todayKarachi();
 
   if (isAdmin) {
@@ -94,14 +94,22 @@ export async function getDashboardStats(): Promise<{
     new Set(assignments.map((a) => a.subject_id).filter((v): v is string => Boolean(v))),
   );
   const assignedClassIds = Array.from(new Set(assignments.map((a) => a.class_id)));
+  const assignedSectionIds = Array.from(
+    new Set(assignments.map((a) => a.section_id).filter((v): v is string => Boolean(v))),
+  );
 
   let myExamSubjects: number | null = 0;
-  if (assignedSubjectIds.length > 0 && assignedClassIds.length > 0) {
+  if (
+    assignedSubjectIds.length > 0 &&
+    assignedClassIds.length > 0 &&
+    assignedSectionIds.length > 0
+  ) {
     const { count, error } = await supabase
       .from("examination_subjects")
       .select("id", { count: "exact", head: true })
       .in("subject_id", assignedSubjectIds)
-      .in("class_id", assignedClassIds);
+      .in("class_id", assignedClassIds)
+      .in("section_id", assignedSectionIds);
     myExamSubjects = error ? null : count;
   }
 

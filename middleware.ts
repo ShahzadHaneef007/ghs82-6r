@@ -47,9 +47,21 @@ export async function middleware(request: NextRequest) {
 
   const pathname = request.nextUrl.pathname;
 
-  // Public routes - no session required. SIS routes use bearer-token auth
-  // (SIS_READ_TOKEN); /results is the public results landing page.
-  if (pathname === "/results" || pathname.startsWith("/api/sis/")) {
+  // Public routes - no session required
+  // SIS routes use bearer-token auth (SIS_READ_TOKEN)
+  // /results is the public results landing page
+  // /, /about, /gallery, /contact are the public school website pages
+  const publicRoutes = [
+    "/",
+    "/about",
+    "/gallery",
+    "/contact",
+    "/results",
+  ];
+  const isPublicRoute = publicRoutes.some((route) =>
+    pathname === route || pathname.startsWith(route + "/")
+  );
+  if (isPublicRoute || pathname.startsWith("/api/sis/")) {
     return response;
   }
 

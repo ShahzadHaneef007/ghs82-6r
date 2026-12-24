@@ -1,6 +1,10 @@
 import { getCurrentUser } from "@/lib/auth/check-admin";
-import { getSchoolSettings } from "@/app/(dashboard)/actions/settings/crud";
+import {
+  getAnnouncements,
+  getSchoolSettings,
+} from "@/app/(dashboard)/actions/settings/crud";
 import { SettingsForm } from "./SettingsForm";
+import { AnnouncementsManager } from "./AnnouncementsManager";
 
 export const dynamic = "force-dynamic";
 
@@ -21,7 +25,8 @@ export default async function SettingsPage() {
     );
   }
 
-  const { data, error } = await getSchoolSettings();
+  const { data: settings, error: settingsError } = await getSchoolSettings();
+  const { data: initialAnnouncements } = await getAnnouncements();
 
   return (
     <div className="space-y-6 p-6">
@@ -33,12 +38,15 @@ export default async function SettingsPage() {
           variables.
         </p>
       </div>
-      {error && (
+      {settingsError && (
         <div className="p-4 rounded-md text-sm text-destructive bg-destructive/10 border border-destructive/20">
-          {error}
+          {settingsError}
         </div>
       )}
-      <SettingsForm initial={data} />
+      <SettingsForm initial={settings} />
+      <div className="border-t pt-8">
+        <AnnouncementsManager initialAnnouncements={initialAnnouncements ?? []} />
+      </div>
     </div>
   );
 }

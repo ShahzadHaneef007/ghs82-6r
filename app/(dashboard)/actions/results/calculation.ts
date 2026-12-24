@@ -494,12 +494,13 @@ export async function calculateResults({
     .from("examination_subjects")
     .select(
       `
-      id, class_id, subject_id, maximum_marks, passing_marks,
+      id, class_id, section_id, subject_id, maximum_marks, passing_marks,
       subjects!examination_subjects_subject_id_fkey (name)
     `,
     )
     .eq("examination_id", examination_id)
     .eq("class_id", class_id)
+    .eq("section_id", section_id)
     .order("created_at", { ascending: true });
 
   if (subjectsError) {
@@ -879,20 +880,21 @@ export async function publishCalculationResults({
     return { success: false, error: "Only administrators can publish results." };
   }
 
-  // Prerequisite: every examination subject for this examination + class
-  // must be PUBLISHED (subjects are class-level; sections share them).
+  // Prerequisite: every examination subject for this examination + class-section
+  // must be PUBLISHED (subjects are section-scoped).
   const { data: examSubjects, error: esError } = await supabase
     .from("examination_subjects")
-    .select("id, mark_status")
+    .select("id, section_id, mark_status")
     .eq("examination_id", examination_id)
-    .eq("class_id", class_id);
+    .eq("class_id", class_id)
+    .eq("section_id", section_id);
 
   if (esError) {
     return { success: false, error: esError.message };
   }
 
   if (!examSubjects || examSubjects.length === 0) {
-    return { success: false, error: "No examination subjects found for this examination and class." };
+    return { success: false, error: "No examination subjects found for this examination and class-section." };
   }
 
   const unpublished = examSubjects.filter(
@@ -1553,12 +1555,19 @@ export async function getResultOverview({
   // Optional subject filter: keep only students who have a result row
   // for an examination subject mapped to the requested master subject.
   if (subject_id) {
-    const { data: examSubjectsForSubject } = await supabase
+    let examSubjectIdsQuery = supabase
       .from("examination_subjects")
       .select("id")
       .eq("subject_id", subject_id);
+    if (class_id) {
+      examSubjectIdsQuery = examSubjectIdsQuery.eq("class_id", class_id);
+    }
+    if (section_id) {
+      examSubjectIdsQuery = examSubjectIdsQuery.eq("section_id", section_id);
+    }
+    const { data: examSubjectsForSubjectScoped } = await examSubjectIdsQuery;
     const examSubjectIds = new Set(
-      (examSubjectsForSubject || []).map((s) => String((s as Record<string, unknown>).id)),
+      (examSubjectsForSubjectScoped || []).map((s) => String((s as Record<string, unknown>).id)),
     );
     for (let i = allStudentResults.length - 1; i >= 0; i--) {
       const hasSubject = allStudentResults[i].subject_results.some((sr) =>
@@ -1651,39 +1660,46 @@ export async function listPublishableClassSections(): Promise<{
 
   const { data: subjects, error: subjectsError } = await supabase
     .from("examination_subjects")
-    .select("id, examination_id, class_id, mark_status");
+    .select("id, examination_id, class_id, section_id, mark_status");
   if (subjectsError) {
     return { groups: [], error: subjectsError.message };
   }
 
-  // Group by examination + class; keep groups where every subject is PUBLISHED.
-  const groupsByExamClass = new Map<string, { count: number; allPublished: boolean }>();
+  // Group by examination + class + section; keep groups where every subject is PUBLISHED.
+  const groupsByExamClassSection = new Map<
+    string,
+    { count: number; allPublished: boolean }
+  >();
   for (const s of subjects || []) {
     const r = s as Record<string, unknown>;
-    const key = `${String(r.examination_id)}:${String(r.class_id)}`;
-    const entry = groupsByExamClass.get(key) || { count: 0, allPublished: true };
+    const key = `${String(r.examination_id)}:${String(r.class_id)}:${String(r.section_id)}`;
+    const entry = groupsByExamClassSection.get(key) || { count: 0, allPublished: true };
     entry.count++;
     if ((r.mark_status as string | null) !== "PUBLISHED") entry.allPublished = false;
-    groupsByExamClass.set(key, entry);
+    groupsByExamClassSection.set(key, entry);
   }
 
-  const publishableExamClasses = [...groupsByExamClass.entries()]
+  const publishableExamClassSections = [...groupsByExamClassSection.entries()]
     .filter(([, v]) => v.allPublished)
     .map(([key, v]) => {
-      const [examination_id, class_id] = key.split(":");
-      return { examination_id, class_id, subject_count: v.count };
+      const [examination_id, class_id, section_id] = key.split(":");
+      return { examination_id, class_id, section_id, subject_count: v.count };
     });
 
-  if (publishableExamClasses.length === 0) {
+  if (publishableExamClassSections.length === 0) {
     return { groups: [], error: null };
   }
 
-  const examClassKeys = new Set(publishableExamClasses.map((g) => `${g.examination_id}:${g.class_id}`));
+  const examClassKeys = new Set(
+    publishableExamClassSections.map(
+      (g) => `${g.examination_id}:${g.class_id}:${g.section_id}`,
+    ),
+  );
 
   const { data: examClasses, error: ecError } = await supabase
     .from("examination_classes")
     .select("examination_id, class_id, section_id")
-    .in("examination_id", [...new Set(publishableExamClasses.map((g) => g.examination_id))]);
+    .in("examination_id", [...new Set(publishableExamClassSections.map((g) => g.examination_id))]);
   if (ecError) {
     return { groups: [], error: ecError.message };
   }
@@ -1700,9 +1716,8 @@ export async function listPublishableClassSections(): Promise<{
 
   const candidates = (examClasses || []).filter((ec) => {
     const r = ec as Record<string, unknown>;
-    const key = `${String(r.examination_id)}:${String(r.class_id)}`;
-    const sectionKey = `${key}:${String(r.section_id)}`;
-    return examClassKeys.has(key) && !snapshotKeys.has(sectionKey);
+    const sectionKey = `${String(r.examination_id)}:${String(r.class_id)}:${String(r.section_id)}`;
+    return examClassKeys.has(sectionKey) && !snapshotKeys.has(sectionKey);
   });
 
   if (candidates.length === 0) {
@@ -1725,7 +1740,10 @@ export async function listPublishableClassSections(): Promise<{
   const sectionMap = new Map((sections || []).map((s) => [String((s as Record<string, unknown>).id), String((s as Record<string, unknown>).name)]));
 
   const subjectCountByKey = new Map(
-    publishableExamClasses.map((g) => [`${g.examination_id}:${g.class_id}`, g.subject_count]),
+    publishableExamClassSections.map((g) => [
+      `${g.examination_id}:${g.class_id}:${g.section_id}`,
+      g.subject_count,
+    ]),
   );
 
   const groups: PublishableClassSection[] = candidates.map((ec) => {
@@ -1742,7 +1760,7 @@ export async function listPublishableClassSections(): Promise<{
       section_id: sectionId,
       section_name: sectionMap.get(sectionId) || null,
       academic_session_id: exam ? String(exam.academic_session_id) : "",
-      subject_count: subjectCountByKey.get(`${examinationId}:${classId}`) || 0,
+      subject_count: subjectCountByKey.get(`${examinationId}:${classId}:${sectionId}`) || 0,
     };
   });
 

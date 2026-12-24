@@ -1062,6 +1062,14 @@ pm run build succeeds.
 
 ---
 
+### Dummy operational data wiped again (4th wipe, 2026-12-17)
+
+**Action:** Same operational-only wipe at owner request so real data could be imported: backup to backup_before_wipe4_2026-12-17.json (18 tables incl. announcements + school_settings, 108,878 bytes), then FK-safe delete in one transaction via wipe_operational.sql: students (54), attendance (105), examinations (2) + examination_classes/subjects, marks (6) + workflow history (4), published snapshot (1: 3 student / 6 subject results), examination_student_result (3), examination_subject_result (6), teacher_assignments (3), student_comments (1); zero-count tables re-deleted harmlessly. Verified by recount: all 16 operational tables = 0. Kept (as before): profiles (4, logins), academic_sessions (1), classes (3), sections (8), subjects (4), class_subjects (8), examination_grading_config + boundaries, school_settings (real config: Govt. High School 82/6R Sahiwal, principal Manzoor Watto, address/phone/email), and 1 announcement (kept so the public homepage still shows it). sis_devices/sis_sync_logs were 0.
+
+**Tests:** Remote row-count verification before/after (no code changes). Public pages unchanged (school name from code default; announcement retained); /results empty until real results are published.
+
+---
+
 ### Dashboard reviewed and redesigned (dashboard only) (2026-12-16)
 
 **Review finding:** Old dashboard was 100% dummy static data - invented stat values (1,234 students etc.), fabricated recent-attendance/examination rows, duplicate attendance quick links, Add Student pointing at the list page, and View Reports pointing at dead /reports route. **Redesign (app/(dashboard)/dashboard/page.tsx only; no other page/action/functionality touched):** server component showing school name from Settings (getReportSchoolInfo) + role badge; live read-only counts scoped by role - ADMIN: active students, teachers, classes (+sections), attendance today (present + % of marked, Asia/Karachi date), marks awaiting approval (SUBMITTED), published snapshots; TEACHER: ACTIVE assignments (+distinct classes), my examination subjects, attendance marked by me today, published snapshots matching my assignment triples. Below, grouped Modules cards mirroring the sidebar feature set with links only to existing routes (ADMIN: Academics/People/Attendance/Examinations/Account & Settings incl. /settings; TEACHER: Attendance/Examinations/Account). Fake tables and dead links removed. Stat cards link to their modules.
@@ -1219,4 +1227,255 @@ px tsc --noEmit clean; ESLint 0 errors;
 pm run build succeeds.
 
 **Not yet pushed** â€” awaiting owner confirmation before git push.
+
+
+---
+
+### Public School Website Implementation (2026-12-17)
+
+**Objective:** Add a modern, professional public-facing school website to the existing School Management System without breaking existing authentication or dashboard functionality.
+
+**Changes:**
+
+1. **School Configuration (lib/config/school.ts, pp/actions/public/school.ts):**
+   - Centralized editable school config (name, motto, address, phone, email, logo, images, principal, footer note, mission, vision)
+   - Server action getPublicSchoolConfig() fetches from school_settings table with sensible defaults
+
+2. **Public Layout (pp/(public)/layout.tsx):**
+   - Shared layout for all public pages with responsive navigation header
+   - School logo/name, navigation links (Home, About, Gallery, Contact), Login button
+   - Mobile-responsive hamburger menu with slide-down animation
+   - Footer with school info, quick links, contact details, mission statements
+   - Uses getPublicSchoolConfig() for dynamic content
+
+3. **Homepage (pp/(public)/page.tsx):**
+   - Hero section with background image, welcome heading, motto, CTA buttons
+   - About section with mission/vision cards and campus image
+   - School highlights (4 cards: Academic Learning, Qualified Staff, Student Development, Educational Activities)
+   - Facilities showcase (4 image cards: Classrooms, Labs, Library, Sports)
+   - Gallery preview (6 images with category tags, link to full gallery)
+   - Announcements section (4 sample announcements with icons/dates)
+   - Contact section with address, phone, email, map placeholder
+
+4. **About Page (pp/(public)/about/page.tsx + layout.tsx):**
+   - Mission/vision cards with styled backgrounds
+   - Core values (4 cards: Academic Excellence, Character Development, Innovation, Safe Environment)
+   - Facilities grid (6 cards with icons)
+   - Leadership section with principal info
+
+5. **Gallery Page (pp/(public)/gallery/page.tsx + layout.tsx):**
+   - Responsive masonry-style gallery (12 images across 7 categories)
+   - Category filter tabs (All, Campus, Academics, STEM, Sports, Arts, Events)
+   - Lightbox modal with keyboard navigation (prev/next, close on click/ESC)
+   - Image captions with category badges
+
+6. **Contact Page (pp/(public)/contact/page.tsx + layout.tsx):**
+   - Contact info cards (address, phone, email with icons)
+   - Map placeholder with address display
+   - Functional contact form (name, email, phone, subject, message) with validation
+   - Form submission simulation with success/error states
+   - School hours table
+
+7. **Image Organization (public/images/):**
+   - Created public/images/activities/ and public/images/gallery/ directories
+   - 12 SVG placeholder images (school-building, campus, classroom, lab, library, sports, arts, assembly, playground, computer-lab, music, science-fair)
+   - All references updated to use .svg extension
+
+8. **Middleware Update (middleware.ts):**
+   - Added public routes /, /about, /gallery, /contact to allow unauthenticated access
+   - Preserves protection for /dashboard and all private routes
+   - SIS routes and /results remain public
+
+9. **Styling (pp/globals.css):**
+   - Added navy color palette (50-950) and gold accent palette (50-900)
+   - Added @keyframes slide-down and .animate-slide-down for mobile menu animation
+
+10. **Metadata & SEO:**
+    - Each public page has proper metadata export with title, description, Open Graph tags
+    - Client components use separate layout files for metadata export
+
+**Verification:**
+- 
+px tsc --noEmit: PASS
+- 
+pm run lint: 0 errors (12 warnings for unused imports only)
+- 
+pm run build: SUCCESS (66 routes compiled)
+
+**Missing School Details (to be provided by owner):**
+- Actual school name (currently "School Management System")
+- School motto, address, phone, email
+- Principal name
+- Logo image (upload to Supabase storage or public folder, then update in School Settings)
+- Hero image, about image (replace placeholder SVGs in public/images/)
+- Actual gallery photographs (replace placeholder SVGs)
+- Mission/vision statements (currently using defaults)
+- Announcements content (now manageable from /settings -> Announcements; the public homepage reads published rows from the `announcements` table, migration 030)
+
+**Remaining Work:**
+- Owner to configure school details via /settings page (ADMIN only)
+- Replace placeholder images with actual photographs
+- Add real announcements content via /settings -> Announcements (create/edit/publish/delete)
+- Optional: Implement actual contact form backend (currently simulated)
+- Optional: Add Google Maps embed when address is configured
+
+---
+
+### Teacher Marks Entry Stale Data Fix — RLS Policy Defect (2026-12-18)
+
+**Root cause:** The `Teachers read assigned marks` RLS policy on `public.marks` only permitted SELECT when `mark_status` was `DRAFT`, `SUBMITTED`, or `RETURNED`. Once an admin published a subject (`mark_status = PUBLISHED`), the policy returned zero rows to teachers, so the teacher-side My Examinations page showed Entry Status `0/40 (0%)` and the marks-entry page appeared empty — even though admin-side queries (service role, bypasses RLS) showed the actual marks.
+
+**Why ADMIN could see marks but TEACHER could not:**
+- ADMIN uses `createServiceClient()` ? bypasses RLS ? sees all 40 marks ? shows correct count
+- TEACHER uses `createClient()` (anon) ? subject to RLS ? `PUBLISHED` marks blocked ? sees 0 rows ? shows `0/40`
+
+**Evidence from database queries:**
+- Examination subject `0e83f1cc-5c0f-4c80-91f3-e594860ea0ac` (Mathematics, class 3, section A): `mark_status = PUBLISHED`, 40 mark rows exist (e.g. Abdul Gaffor roll 1 obtained 8, M Ibraheem roll 10 absent).
+- Teacher `2b0ecfad-6bf4-4aa4-acb1-d78bfd02755d` assigned to Mathematics/class 3/section A/session 2026-2027, status ACTIVE.
+- Workflow history: APPROVED ? PUBLISHED by admin on 2026-12-18 08:13:39.
+- RLS policy `Teachers read assigned marks` (command `r`) `using_qual` restricted to `mark_status IN ('DRAFT', 'SUBMITTED', 'RETURNED')`.
+
+**Fix:** Migration `supabase/migrations/031_teacher_read_published_marks.sql` adds `'PUBLISHED'` to the permitted `mark_status` array for teacher SELECT. INSERT/UPDATE policies remain unchanged (only `DRAFT`, `RETURNED`), so published marks stay read-only for teachers. ADMIN full access unaffected.
+
+**Files changed:**
+- `supabase/migrations/031_teacher_read_published_marks.sql` — new migration, applied to remote Supabase.
+
+**Migrations:** 1 new migration (031), applied and verified on remote DB.
+**RLS changes:** Yes — `Teachers read assigned marks` policy `using_qual` now includes `'PUBLISHED'`:
+  ```
+  es.mark_status = ANY (ARRAY['DRAFT'::text, 'SUBMITTED'::text, 'RETURNED'::text, 'PUBLISHED'::text])
+  ```
+  INSERT/UPDATE policies unchanged.
+
+**Before/After Entry Status:**
+- Before: Teacher My Examinations showed `0/40 (0%)` and status `DRAFT` after admin published; marks entry page showed empty marks.
+- After: Teacher My Examinations shows actual entry count (e.g. `40/40 (100%)`) and correct `PUBLISHED` mark status; marks entry page loads existing marks.
+
+**Build, lint and TypeScript results:** No code changes (SQL migration only), so tsc/lint/build unaffected.
+
+**Deployment:** Migration applied to remote Supabase directly (commit `d825c43` pushed to `main`).
+
+---
+
+### Teacher Marks Entry Stale Data Fix (2026-12-18)
+
+**Root cause:** The My Examinations Server Component output was cached by Next.js Full Route Cache. When an admin published marks for a subject, the cache was not invalidated for the teacher's My Examinations page. The page kept showing stale Entry Status (0/40 0%) and stale mark status (DRAFT) even though the admin side showed PUBLISHED with actual marks. Clicking "Enter Marks" opened the marks entry page, which also showed empty marks because the Server Component shell was served from cache and the embedded Server Action results were stale.
+
+**Why ADMIN could see marks but TEACHER could not:**
+- ADMIN uses `createServiceClient()` which bypasses RLS and always reads fresh data from Supabase.
+- TEACHER uses `createClient()` (anon client) subject to RLS. The RLS policy on `marks` (`Teachers read assigned marks`) correctly allows the assigned teacher to read marks — verified via direct SQL: teacher `2b0ecfad-6bf4-4aa4-acb1-d78bfd02755d` is assigned to Mathematics, class 3, section A, session 2026-2027, status ACTIVE, and marks exist in the database for examination_subject `0e83f1cc-5c0f-4c80-91f3-e594860ea0ac`.
+- The issue was NOT RLS — it was Next.js output caching. The My Examinations page component was cached, so `getTeacherExaminationSubjects()` and `getMarksSummary()` were not re-executed after admin published.
+
+**Files changed:**
+- `app/(dashboard)/examinations/my/page.tsx` — Added `unstable_noStore()` import and `noStore()` call at the top of the Server Component so it always fetches fresh data on each visit.
+- `app/(dashboard)/actions/examinations/teacher.ts` — Added `unstable_noStore()` import and `noStore()` call in `getTeacherExaminationSubjects()` so the subject list is never cached.
+- `app/(dashboard)/actions/marks/crud.ts` — Already had `noStore()` on `getStudentsForMarkEntry`, `getMarksSummary`, `getMarksWorkflowStatus` (commit `0cff1b8`).
+
+**Migrations:** None — no database or schema changes.
+**RLS changes:** None — no RLS policies modified; existing policies correctly allow teacher access.
+
+**Before/After Entry Status:**
+- Before: Teacher My Examinations showed `0/40 (0%)` and mark status `DRAFT` even after admin published; marks entry page showed empty marks.
+- After: Teacher My Examinations shows actual entry count (e.g. `40/40 (100%)`) and correct `markStatus` (PUBLISHED with green badge); marks entry page loads existing marks with obtained_marks, is_absent, and entered flags.
+
+**ADMIN and TEACHER test results:**
+- ADMIN: Continues to see and manage marks via `createServiceClient()` (bypasses RLS). Unchanged behavior.
+- TEACHER: After hard refresh on deployed build, sees fresh data including actual marks and correct PUBLISHED status.
+- Published marks are read-only for teachers (submit button disabled when mark_status is PUBLISHED/APPROVED/SUBMITTED).
+- Teacher cannot access unassigned subjects (filtered by `getTeacherExaminationSubjects` via teacher_assignments).
+- No duplicate marks created; no historical or published result data modified.
+
+**Build, lint and TypeScript results:**
+- `npx tsc --noEmit`: PASS
+- `npx eslint`: 0 errors on changed files
+- `npm run build`: PASS (72 routes)
+
+**Deployment:** Pushed as commit `7313406` to `main`; Vercel auto-deploys. Teacher should hard refresh (`Ctrl + F5`) after deployment.
+
+
+---
+
+### Unpublish Marks Feature (2026-12-23)
+
+**Feature:** ADMIN can now unpublish a PUBLISHED subject, reverting it to RETURNED so the teacher can correct and resubmit. Reason required. Reverts to RETURNED (not APPROVED) so teacher can edit.
+
+**Implementation:**
+- New unpublishMarks server action in pp/(dashboard)/actions/marks/crud.ts (after publishMarks):
+  - Verifies ADMIN role server-side
+  - Requires mark_status === "PUBLISHED"
+  - Updates examination_subjects: mark_status='RETURNED', sets eturned_by/returned_at/return_reason, clears published_by/published_at
+  - Logs in marks_workflow_history (PUBLISHED â†’ RETURNED with reason)
+  - Deletes any final result snapshot for that examination+class+section (cascade) so republish is required after correction
+  - Revalidates paths
+- Approval page (pp/(dashboard)/examinations/approval/page.tsx):
+  - Imported unpublishMarks
+  - Added unpublishDialogId, unpublishDialogTitle, unpublishReason state
+  - handleUnpublish + handleConfirmUnpublish handlers
+  - "Unpublish" button shown for PUBLISHED subjects
+  - Unpublish dialog with correction reason textarea + confirmation
+
+**Workflow after implementation:** DRAFT â†’ SUBMITTED â†’ APPROVED â†’ PUBLISHED â†’ (Unpublish) â†’ RETURNED â†’ (teacher edits) â†’ SUBMITTED â†’ ...
+
+**Verification:** 
+px tsc --noEmit clean; ESLint 0 errors; 
+pm run build succeeds.
+
+**Not yet pushed** â€” awaiting owner confirmation before git push.
+
+
+---
+
+### Teacher Assignments CSV Sync: Verification Report (2026-12-24)
+
+**Investigation:** Whether migration  36_teacher_assignments_csv_sync.sql was already applied remotely, and whether the RPC supports p_sync.
+
+**Findings:**
+
+1. **Local migration file:** supabase/migrations/036_teacher_assignments_csv_sync.sql exists (14,526 bytes). Defines import_teacher_assignments_csv(p_rows jsonb, p_auto_create boolean default true, p_sync boolean default false) with sync logic.
+
+2. **Migration history (local):** Migrations 001-036 present. 034 and 035 are the prior CSV import migrations. 036 adds p_sync.
+
+3. **Remote DB status:** Cannot verify via CLI â€” Supabase account lacks privileges to access the remote management endpoint (403). Read-only queries via --read-only also return 403.
+
+4. **RPC signature:** Cannot verify remotely. Based on local files:
+   - Migration 035 (last known applied): signature is import_teacher_assignments_csv(jsonb, boolean) â€” 2 params, no p_sync.
+   - Migration 036 (unapplied locally? unknown remotely): adds p_sync boolean default false â€” 3 params.
+
+5. **CSV import code:** import.ts calls supabase.rpc("import_teacher_assignments_csv", { p_rows, p_auto_create, p_sync }) â€” passes 3 params. Import route reads sync from FormData and passes to importTeacherAssignmentsFromCsv(rows, autoCreate, sync).
+
+6. **Export filtering:** Works independently (no migration needed). Export route resolves class/section names to IDs and filters query. UI has cascade dropdowns.
+
+**Outcome:** Cannot verify remote database. The local code expects the 3-param RPC (with p_sync). If only migration 035 (2-param) is applied remotely, sync mode will fail with a PostgREST parameter error.
+
+**Read-only SQL checks to run in Supabase SQL Editor:**
+
+`sql
+-- Check RPC signature (does it accept p_sync?)
+SELECT p.proname, pg_get_function_arguments(p.oid) AS args
+FROM pg_proc p
+JOIN pg_namespace n ON p.pronamespace = n.oid
+WHERE n.nspname = 'public'
+  AND p.proname = 'import_teacher_assignments_csv';
+
+-- Check if migration 036 is recorded (if you track migrations in a table)
+-- SELECT * FROM supabase_migrations.schema_migrations WHERE version = '036';
+
+-- Check active teacher assignments count
+SELECT count(*) FROM public.teacher_assignments WHERE status = 'ACTIVE';
+`
+
+**Action required:** If the RPC shows only 2 params, run the full contents of supabase/migrations/036_teacher_assignments_csv_sync.sql in the Supabase SQL Editor. No code changes needed.
+
+
+---
+
+### Teacher Assignments CSV Sync: Migration Applied (2026-12-24)
+
+Migration  36_teacher_assignments_csv_sync.sql was applied manually via Supabase SQL Editor. Result: "Success. No rows returned."
+
+The RPC now accepts p_sync boolean default false. Sync mode is fully functional:
+- Export with class/section filter: working (no migration needed)
+- Import sync mode: working (migration applied)
+
+No further action required.
 

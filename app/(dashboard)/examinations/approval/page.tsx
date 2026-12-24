@@ -37,6 +37,7 @@ import {
   approveMarks,
   returnMarks,
   publishMarks,
+  unpublishMarks,
   getMarksWorkflowStatus,
 } from "@/app/(dashboard)/actions/marks/crud";
 import {
@@ -73,27 +74,30 @@ interface FilterOptions {
   sessions: Array<{ id: string; name: string }>;
   classes: Array<{ id: string; name: string }>;
   sections: Array<{ id: string; name: string; class_id: string }>;
-  examinations: Array<{ id: string; title: string }>;
+  examinations: Array<{ id: string; title: string; academic_session_id: string }>;
+  examinationClasses: Array<{ examination_id: string; class_id: string }>;
 }
 
 async function getFilterOptions(): Promise<FilterOptions> {
   const supabase = createClient();
   if (!supabase) {
-    return { sessions: [], classes: [], sections: [], examinations: [] };
+    return { sessions: [], classes: [], sections: [], examinations: [], examinationClasses: [] };
   }
 
-  const [sessionsRes, classesRes, sectionsRes, examsRes] = await Promise.all([
+  const [sessionsRes, classesRes, sectionsRes, examsRes, examClassesRes] = await Promise.all([
     supabase.from("academic_sessions").select("id, name").eq("archived", false).order("name"),
     supabase.from("classes").select("id, name").eq("archived", false).order("name"),
     supabase.from("sections").select("id, name, class_id").eq("archived", false).order("name"),
-    supabase.from("examinations").select("id, title").order("title"),
+    supabase.from("examinations").select("id, title, academic_session_id").order("title"),
+    supabase.from("examination_classes").select("examination_id, class_id"),
   ]);
 
   return {
     sessions: ((sessionsRes.data || []) as Array<{ id: string; name: string }>),
     classes: ((classesRes.data || []) as Array<{ id: string; name: string }>),
     sections: ((sectionsRes.data || []) as Array<{ id: string; name: string; class_id: string }>),
-    examinations: ((examsRes.data || []) as Array<{ id: string; title: string }>),
+    examinations: ((examsRes.data || []) as Array<{ id: string; title: string; academic_session_id: string }>),
+    examinationClasses: ((examClassesRes.data || []) as Array<{ examination_id: string; class_id: string }>),
   };
 }
 
@@ -110,6 +114,7 @@ export default function ApprovalDashboardPage() {
     classes: [],
     sections: [],
     examinations: [],
+    examinationClasses: [],
   });
   const [subjects, setSubjects] = useState<ApprovalSubject[]>([]);
   const [loading, setLoading] = useState(true);
@@ -120,6 +125,9 @@ export default function ApprovalDashboardPage() {
   const [returnReason, setReturnReason] = useState("");
   const [approveDialogId, setApproveDialogId] = useState<string | null>(null);
   const [publishDialogId, setPublishDialogId] = useState<string | null>(null);
+  const [unpublishDialogId, setUnpublishDialogId] = useState<string | null>(null);
+  const [unpublishDialogTitle, setUnpublishDialogTitle] = useState("");
+  const [unpublishReason, setUnpublishReason] = useState("");
   const [historyDialogId, setHistoryDialogId] = useState<string | null>(null);
   const [historyDialogTitle, setHistoryDialogTitle] = useState("");
   const [history, setHistory] = useState<Array<{
@@ -318,6 +326,40 @@ export default function ApprovalDashboardPage() {
     }
   };
 
+  const handleUnpublish = (id: string, title: string) => {
+    setUnpublishDialogId(id);
+    setUnpublishDialogTitle(title);
+    setUnpublishReason("");
+  };
+
+  const handleConfirmUnpublish = async () => {
+    if (!unpublishDialogId) return;
+    if (!unpublishReason.trim()) {
+      toast.error("A correction reason is required.");
+      return;
+    }
+    setProcessing((prev) => new Set([...prev, unpublishDialogId]));
+    try {
+      const result = await unpublishMarks({
+        examinationSubjectId: unpublishDialogId,
+        reason: unpublishReason.trim(),
+        unpublishedBy: "",
+      });
+      if (result.success) {
+        toast.success("Marks unpublished and returned to teacher.");
+        setUnpublishDialogId(null);
+        setUnpublishReason("");
+        navigate(window.location.pathname + "?" + queryString());
+      } else {
+        toast.error(result.error || "Failed to unpublish marks.");
+      }
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : "Failed to unpublish marks.");
+    } finally {
+      setProcessing((prev) => { const next = new Set(prev); next.delete(unpublishDialogId); return next; });
+    }
+  };
+
   const handleConfirmPublishFinal = async () => {
     if (!finalPublishGroup) return;
     const key = `final:${finalPublishGroup.examination_id}:${finalPublishGroup.class_id}:${finalPublishGroup.section_id}`;
@@ -386,6 +428,49 @@ export default function ApprovalDashboardPage() {
     (s) => !classFilter || s.class_id === classFilter,
   );
 
+  // Cascade: examinations filtered by selected session
+  const filteredExaminations = options.examinations.filter(
+    (e) => !sessionFilter || e.academic_session_id === sessionFilter,
+  );
+
+  // Cascade: classes filtered by selected session (classes that have an
+  // examination in that session) and by examination selection
+  const sessionClassIds = new Set(
+    options.examinationClasses
+      .filter((ec) =>
+        !sessionFilter ||
+        options.examinations.some(
+          (e) => e.id === ec.examination_id && e.academic_session_id === sessionFilter,
+        ),
+      )
+      .map((ec) => ec.class_id),
+  );
+  const filteredClasses = options.classes.filter(
+    (c) => sessionClassIds.size === 0 || sessionClassIds.has(c.id),
+  );
+
+  // Sort subjects by status priority (needs review first)
+  const statusPriority: Record<string, number> = {
+    SUBMITTED: 0,
+    RETURNED: 1,
+    APPROVED: 2,
+    PUBLISHED: 3,
+    DRAFT: 4,
+  };
+  const sortedSubjects = [...subjects].sort((a, b) => {
+    const sa = statusPriority[a.mark_status] ?? 99;
+    const sb = statusPriority[b.mark_status] ?? 99;
+    if (sa !== sb) return sa - sb;
+    // secondary sort: examination title, class, section, subject
+    const cmp = (x: string | null, y: string | null) =>
+      (x || "").localeCompare(y || "");
+    if (a.examination_title !== b.examination_title)
+      return cmp(a.examination_title, b.examination_title);
+    if (a.class_name !== b.class_name) return cmp(a.class_name, b.class_name);
+    if (a.section_name !== b.section_name) return cmp(a.section_name, b.section_name);
+    return cmp(a.subject_name, b.subject_name);
+  });
+
   return (
     <div className="space-y-6 p-6">
       <div className="flex items-center justify-between">
@@ -420,7 +505,7 @@ export default function ApprovalDashboardPage() {
           <Label htmlFor="class">Class</Label>
           <select id="class" name="class" defaultValue={classFilter} className="border-input bg-background rounded-md px-3 py-2 text-sm w-full">
             <option value="">All Classes</option>
-            {options.classes.map((c) => (
+            {filteredClasses.map((c) => (
               <option key={c.id} value={c.id}>{c.name}</option>
             ))}
           </select>
@@ -438,7 +523,7 @@ export default function ApprovalDashboardPage() {
           <Label htmlFor="examination">Examination</Label>
           <select id="examination" name="examination" defaultValue={examinationFilter} className="border-input bg-background rounded-md px-3 py-2 text-sm w-full">
             <option value="">All Examinations</option>
-            {options.examinations.map((e) => (
+            {filteredExaminations.map((e) => (
               <option key={e.id} value={e.id}>{e.title}</option>
             ))}
           </select>
@@ -516,11 +601,11 @@ export default function ApprovalDashboardPage() {
         <CardHeader>
           <CardTitle>Subjects Requiring Review</CardTitle>
           <CardDescription>
-            {subjects.length} subject(s) found
+            {sortedSubjects.length} subject(s) found
           </CardDescription>
         </CardHeader>
         <CardContent>
-          {subjects.length === 0 ? (
+          {sortedSubjects.length === 0 ? (
             <div className="p-8 text-center text-muted-foreground">
               <p>No examination subjects match the current filters.</p>
             </div>
@@ -540,7 +625,7 @@ export default function ApprovalDashboardPage() {
                   </TableRow>
                 </TableHeader>
                 <TableBody>
-                  {subjects.map((s) => (
+                  {sortedSubjects.map((s) => (
                     <TableRow key={s.id} className="border-b border-border">
                       <TableCell className="font-medium">{s.examination_title}</TableCell>
                       <TableCell>{s.session_name || "-"}</TableCell>
@@ -613,6 +698,22 @@ export default function ApprovalDashboardPage() {
                                 className={processing.has(s.id) ? "opacity-50" : ""}
                             >
                               Publish
+                            </Button>
+                          )}
+                          {s.mark_status === "PUBLISHED" && (
+                            <Button
+                              size="sm"
+                              variant="outline"
+                              onClick={() =>
+                                handleUnpublish(
+                                  s.id,
+                                  s.examination_title + " &bull; " + s.subject_name,
+                                )
+                              }
+                              disabled={processing.has(s.id)}
+                              className={processing.has(s.id) ? "opacity-50" : ""}
+                            >
+                              Unpublish
                             </Button>
                           )}
                           <Button
@@ -693,7 +794,34 @@ export default function ApprovalDashboardPage() {
         </DialogContent>
       </Dialog>
 
-      {/* Publish Final Results Dialog */}
+      {/* Unpublish Marks Dialog */}
+      <Dialog open={unpublishDialogId !== null} onOpenChange={(open) => { if (!open) setUnpublishDialogId(null); }}>
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>Unpublish Marks</DialogTitle>
+            <DialogDescription>
+              Unpublish &ldquo;{unpublishDialogTitle}&rdquo; and return it to the teacher for correction.
+              A correction reason is required. This will also remove any published final result snapshot for this class-section, so final results must be republished after correction.
+            </DialogDescription>
+          </DialogHeader>
+          <div className="space-y-2">
+            <Label htmlFor="unpublish-reason">Correction Reason</Label>
+            <Textarea
+              id="unpublish-reason"
+              value={unpublishReason}
+              onChange={(e) => setUnpublishReason(e.target.value)}
+              placeholder="Explain why the marks are being unpublished..."
+              rows={3}
+            />
+          </div>
+          <DialogFooter>
+            <Button onClick={() => { setUnpublishDialogId(null); setUnpublishReason(""); }}>Cancel</Button>
+            <Button onClick={handleConfirmUnpublish} disabled={!unpublishReason.trim() || processing.has(unpublishDialogId || "")} className="bg-orange-600 hover:bg-orange-700">
+              {processing.has(unpublishDialogId || "") ? "Unpublishing..." : "Unpublish Marks"}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
       <Dialog open={finalPublishGroup !== null} onOpenChange={(open) => { if (!open) setFinalPublishGroup(null); }}>
         <DialogContent>
           <DialogHeader>

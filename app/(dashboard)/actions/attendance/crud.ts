@@ -68,7 +68,15 @@ function sortByRollNumber<T extends { roll_number: string | null }>(rows: T[]): 
     if (!a.roll_number && !b.roll_number) return 0;
     if (!a.roll_number) return 1;
     if (!b.roll_number) return -1;
-    return a.roll_number.localeCompare(b.roll_number);
+    const na = parseInt(a.roll_number, 10);
+    const nb = parseInt(b.roll_number, 10);
+    const aIsNum = Number.isFinite(na) && String(na) === a.roll_number.trim();
+    const bIsNum = Number.isFinite(nb) && String(nb) === b.roll_number.trim();
+    if (aIsNum && bIsNum) return na - nb;
+    return a.roll_number.localeCompare(b.roll_number, undefined, {
+      numeric: true,
+      sensitivity: "base",
+    });
   });
 }
 

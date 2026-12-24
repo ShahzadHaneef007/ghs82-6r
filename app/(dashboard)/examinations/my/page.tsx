@@ -9,10 +9,12 @@ import {
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import Link from "next/link";
+import { unstable_noStore as noStore } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentUser } from "@/lib/auth/check-admin";
 import { getTeacherExaminationSubjects } from "@/app/(dashboard)/actions/examinations/teacher";
 import { getMarksSummary } from "@/app/(dashboard)/actions/marks/crud";
+import SubjectMarksCsvImport from "@/app/(dashboard)/examinations/my/SubjectMarksCsvImport";
 
 interface Option {
   value: string;
@@ -35,6 +37,7 @@ interface SubjectWithStatus {
   maximum_marks: number;
   passing_marks: number;
   status: "DRAFT" | "PUBLISHED" | "CLOSED";
+  markStatus: string;
   start_date: string | null;
   end_date: string | null;
   totalStudents: number;
@@ -59,6 +62,7 @@ export default async function MyExaminationsPage({
 }: {
   searchParams?: Promise<{ [key: string]: string | string[] | undefined }>;
 }) {
+  noStore();
   const user = await getCurrentUser();
   const params = await searchParams;
   const sessionFilter = typeof params?.session === "string" ? params.session : "";
@@ -100,14 +104,49 @@ export default async function MyExaminationsPage({
 
   return (
     <div className="space-y-6">
-      <div className="flex items-center justify-between">
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div>
           <h1 className="text-2xl font-bold">My Examinations</h1>
           <p className="text-muted-foreground">
             Examination subjects assigned to you for marks entry.
           </p>
         </div>
+        <Link href="/marks/import">
+          <Button>Import Marks from CSV</Button>
+        </Link>
       </div>
+
+      {subjectsWithStatus.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Bulk CSV Import — All Assigned Subjects</CardTitle>
+            <CardDescription>
+              Import marks from CSV for each assigned examination subject.
+              Download the template, fill in roll numbers and marks, then
+              import per subject. One CSV file per subject.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-3">
+            {subjectsWithStatus.map((s) => (
+              <SubjectMarksCsvImport
+                key={s.id}
+                subject={{
+                  id: s.id,
+                  examination_title: s.examination_title,
+                  examination_type: s.examination_type,
+                  session_name: s.session_name,
+                  class_name: s.class_name,
+                  section_name: s.section_name,
+                  subject_name: s.subject_name,
+                  maximum_marks: s.maximum_marks,
+                  passing_marks: s.passing_marks,
+                  markStatus: s.markStatus,
+                }}
+              />
+            ))}
+          </CardContent>
+        </Card>
+      )}
 
       {error && (
         <div className="p-4 rounded-md text-sm text-destructive bg-destructive/10 border border-destructive/20">
@@ -198,19 +237,43 @@ export default async function MyExaminationsPage({
                         </td>
                         <td className="py-3">
                           <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                            s.status === "PUBLISHED"
+                            s.markStatus === "PUBLISHED"
                               ? "border-green-100 text-green-800 bg-green-100"
-                              : s.status === "CLOSED"
-                                ? "border-red-100 text-red-800 bg-red-100"
-                                : "border-amber-100 text-amber-800 bg-amber-100"
+                              : s.markStatus === "APPROVED"
+                                ? "border-blue-100 text-blue-800 bg-blue-100"
+                                : s.markStatus === "RETURNED"
+                                  ? "border-orange-100 text-orange-800 bg-orange-100"
+                                  : s.markStatus === "SUBMITTED"
+                                    ? "border-purple-100 text-purple-800 bg-purple-100"
+                                    : "border-amber-100 text-amber-800 bg-amber-100"
                           }`}>
-                            {s.status}
+                            {s.markStatus}
                           </span>
                         </td>
                         <td className="py-3">
                           <Link href={`/marks/entry/${s.id}`}>
                             <Button size="sm" variant="outline">
                               Enter Marks
+                            </Button>
+                          </Link>
+                          <Link
+                            href={`/marks/import?examinationSubjectId=${encodeURIComponent(
+                              s.id,
+                            )}`}
+                            className="ml-2"
+                          >
+                            <Button size="sm" variant="ghost">
+                              CSV
+                            </Button>
+                          </Link>
+                          <Link
+                            href={`/api/marks/import/template?examinationSubjectId=${encodeURIComponent(
+                              s.id,
+                            )}`}
+                            className="ml-2"
+                          >
+                            <Button size="sm" variant="ghost">
+                              Template
                             </Button>
                           </Link>
                         </td>

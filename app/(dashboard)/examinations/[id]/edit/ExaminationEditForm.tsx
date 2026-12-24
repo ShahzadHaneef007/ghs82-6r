@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { Plus, Trash2 } from "lucide-react";
 import { updateExamination, updateExaminationClasses, updateExaminationSubjects } from "@/app/(dashboard)/actions/examinations/crud";
+import ExaminationCsvActions from "../ExaminationCsvActions";
 
 interface Option {
   value: string;
@@ -21,6 +22,7 @@ interface Option {
 
 interface SubjectInput {
   subject_id: string;
+  section_id: string;
   subject_name: string;
   maximum_marks: number;
   passing_marks: number;
@@ -67,6 +69,7 @@ interface ExaminationEditFormProps {
     }>;
     subjects: Array<{
       class_id: string;
+      section_id: string;
       subject_id: string;
       subject_name?: string | null;
       maximum_marks: number;
@@ -105,9 +108,10 @@ export default function ExaminationEditForm({
       section_id: c.section_id,
       section_name: c.section_name || "",
       subjects: examination.subjects
-        .filter((s) => s.class_id === c.class_id)
+        .filter((s) => s.class_id === c.class_id && s.section_id === c.section_id)
         .map((s) => ({
           subject_id: s.subject_id,
+          section_id: s.section_id,
           subject_name: s.subject_name || "",
           maximum_marks: s.maximum_marks,
           passing_marks: s.passing_marks,
@@ -131,7 +135,13 @@ export default function ExaminationEditForm({
               ...c,
               subjects: [
                 ...c.subjects,
-                { subject_id: "", subject_name: "", maximum_marks: 0, passing_marks: 0 },
+                {
+                  subject_id: "",
+                  section_id: c.section_id,
+                  subject_name: "",
+                  maximum_marks: 0,
+                  passing_marks: 0,
+                },
               ],
             }
           : c,
@@ -226,6 +236,7 @@ export default function ExaminationEditForm({
 
       const subjectsArray: Array<{
         class_id: string;
+        section_id: string;
         subject_id: string;
         maximum_marks: number;
         passing_marks: number;
@@ -235,6 +246,7 @@ export default function ExaminationEditForm({
         for (const subj of cls.subjects) {
           subjectsArray.push({
             class_id: cls.class_id,
+            section_id: cls.section_id,
             subject_id: subj.subject_id,
             maximum_marks: subj.maximum_marks,
             passing_marks: subj.passing_marks,
@@ -356,6 +368,17 @@ export default function ExaminationEditForm({
       </div>
 
       {isDraft && (
+        <ExaminationCsvActions
+          examinationId={examination.id}
+          examinationTitle={examination.title}
+          canExport
+          canImport
+          exportMode="full"
+          redirectAfterImport
+        />
+      )}
+
+      {isDraft && (
         <>
           <div className="space-y-2">
             <Label>Participating Classes &amp; Subjects</Label>
@@ -387,10 +410,46 @@ export default function ExaminationEditForm({
                     <Select
                       value={cls.class_id}
                       onValueChange={(val) => {
+                        const classSections = sections.filter(
+                          (section) => section.class_id === val,
+                        );
+                        const nextSection =
+                          classSections.find(
+                            (section) => section.value === cls.section_id,
+                          ) || classSections[0];
+
+                        if (!nextSection) {
+                          updateClassField(classIndex, "class_id", val);
+                          updateClassField(classIndex, "section_id", "");
+                          updateClassField(classIndex, "section_name", "");
+                          updateClassField(classIndex, "subjects", []);
+                          return;
+                        }
+
                         updateClassField(classIndex, "class_id", val);
-                        updateClassField(classIndex, "section_id", "");
-                        updateClassField(classIndex, "section_name", "");
-                        updateClassField(classIndex, "subjects", []);
+                        updateClassField(classIndex, "section_id", nextSection.value);
+                        updateClassField(
+                          classIndex,
+                          "section_name",
+                          nextSection.label,
+                        );
+                        updateClassField(
+                          classIndex,
+                          "subjects",
+                          examination.subjects
+                            .filter(
+                              (subject) =>
+                                subject.class_id === val &&
+                                subject.section_id === nextSection.value,
+                            )
+                            .map((subject) => ({
+                              subject_id: subject.subject_id,
+                              section_id: subject.section_id,
+                              subject_name: subject.subject_name || "",
+                              maximum_marks: subject.maximum_marks,
+                              passing_marks: subject.passing_marks,
+                            })),
+                        );
                       }}
                       disabled={!isDraft}
                     >
@@ -417,6 +476,23 @@ export default function ExaminationEditForm({
                           classIndex,
                           "section_name",
                           sectionOpt?.label || "",
+                        );
+                        updateClassField(
+                          classIndex,
+                          "subjects",
+                          examination.subjects
+                            .filter(
+                              (s) =>
+                                s.class_id === cls.class_id &&
+                                s.section_id === val,
+                            )
+                            .map((s) => ({
+                              subject_id: s.subject_id,
+                              section_id: s.section_id,
+                              subject_name: s.subject_name || "",
+                              maximum_marks: s.maximum_marks,
+                              passing_marks: s.passing_marks,
+                            })),
                         );
                       }}
                       disabled={!isDraft}

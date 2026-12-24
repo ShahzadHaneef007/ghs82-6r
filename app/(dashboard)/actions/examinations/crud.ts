@@ -34,6 +34,8 @@ export interface ExaminationSubjectRow {
   examination_id: string;
   class_id: string;
   class_name?: string | null;
+  section_id: string;
+  section_name?: string | null;
   subject_id: string;
   subject_name?: string | null;
   maximum_marks: number;
@@ -75,7 +77,9 @@ interface ExaminationSubjectsWithRelations {
   id: string;
   examination_id: string;
   class_id: string;
+  section_id: string;
   classes?: { name: string | null } | null;
+  sections?: { name: string | null } | null;
   subject_id: string;
   subjects?: { name: string | null } | null;
   maximum_marks: number;
@@ -95,6 +99,7 @@ export interface CreateExaminationInput {
   }>;
   subjects: Array<{
     class_id: string;
+    section_id: string;
     subject_id: string;
     maximum_marks: number;
     passing_marks: number;
@@ -123,6 +128,7 @@ export interface UpdateExaminationSubjectsInput {
   examination_id: string;
   subjects: Array<{
     class_id: string;
+    section_id: string;
     subject_id: string;
     maximum_marks: number;
     passing_marks: number;
@@ -247,6 +253,7 @@ export async function getExaminationById(
       `
       *,
       classes!examination_subjects_class_id_fkey (name),
+      sections!examination_subjects_section_id_fkey (name),
       subjects!examination_subjects_subject_id_fkey (name)
     `,
     )
@@ -287,6 +294,8 @@ export async function getExaminationById(
       examination_id: row.examination_id,
       class_id: row.class_id,
       class_name: row.classes?.name || null,
+      section_id: row.section_id,
+      section_name: row.sections?.name || null,
       subject_id: row.subject_id,
       subject_name: row.subjects?.name || null,
       maximum_marks: row.maximum_marks,
@@ -425,18 +434,27 @@ export async function createExamination(
     }
   }
 
-  // Validate: no duplicate subjects for the same class
-    const seenSubjectKeys = new Set<string>();
-    for (const subject of input.subjects) {
-      const key = `${subject.class_id}:${subject.subject_id}`;
-      if (seenSubjectKeys.has(key)) {
-        return {
-          success: false,
-          error: `Duplicate subject entry for class ${subject.class_id} and subject ${subject.subject_id}.`,
-        };
-      }
-      seenSubjectKeys.add(key);
+  // Validate: no duplicate subjects for the same class/section
+  const seenSubjectKeys = new Set<string>();
+  const classSectionKeys = new Set(
+    input.classes.map((cls) => `${cls.class_id}:${cls.section_id}`),
+  );
+  for (const subject of input.subjects) {
+    const key = `${subject.class_id}:${subject.section_id}:${subject.subject_id}`;
+    if (seenSubjectKeys.has(key)) {
+      return {
+        success: false,
+        error: `Duplicate subject entry for class ${subject.class_id} section ${subject.section_id} and subject ${subject.subject_id}.`,
+      };
     }
+    if (!classSectionKeys.has(`${subject.class_id}:${subject.section_id}`)) {
+      return {
+        success: false,
+        error: `Subject ${subject.subject_id} is not assigned to class ${subject.class_id} section ${subject.section_id}.`,
+      };
+    }
+    seenSubjectKeys.add(key);
+  }
 
   // Validate: no duplicate classes
   const seenClassKeys = new Set<string>();
@@ -514,6 +532,7 @@ export async function createExamination(
       input.subjects.map((subj) => ({
         examination_id: examinationId,
         class_id: subj.class_id,
+        section_id: subj.section_id,
         subject_id: subj.subject_id,
         maximum_marks: subj.maximum_marks,
         passing_marks: subj.passing_marks,
@@ -738,14 +757,14 @@ export async function updateExaminationSubjects(
     }
   }
 
-  // Validate: no duplicate subjects for the same class
+  // Validate: no duplicate subjects for the same class/section
   const seenSubjectKeys = new Set<string>();
   for (const subject of input.subjects) {
-    const key = `${subject.class_id}:${subject.subject_id}`;
+    const key = `${subject.class_id}:${subject.section_id}:${subject.subject_id}`;
     if (seenSubjectKeys.has(key)) {
       return {
         success: false,
-        error: `Duplicate subject entry for class ${subject.class_id} and subject ${subject.subject_id}.`,
+        error: `Duplicate subject entry for class ${subject.class_id} section ${subject.section_id} and subject ${subject.subject_id}.`,
       };
     }
     seenSubjectKeys.add(key);
@@ -760,6 +779,24 @@ export async function updateExaminationSubjects(
     return { success: false, error: "Examination not found." };
   }
 
+  const { data: examClasses } = await supabase
+    .from("examination_classes")
+    .select("class_id, section_id")
+    .eq("examination_id", input.examination_id);
+  const validClassSections = new Set(
+    (examClasses || []).map(
+      (row) => `${String(row.class_id)}:${String(row.section_id)}`,
+    ),
+  );
+  for (const subject of input.subjects) {
+    if (!validClassSections.has(`${subject.class_id}:${subject.section_id}`)) {
+      return {
+        success: false,
+        error: `Subject ${subject.subject_id} is not assigned to class ${subject.class_id} section ${subject.section_id} in this examination.`,
+      };
+    }
+  }
+
   const subjectError = await validateClassSubjects(
     input.subjects,
     existingExam.academic_session_id,
@@ -770,31 +807,80 @@ export async function updateExaminationSubjects(
 
   const now = new Date().toISOString();
 
-  // Delete existing subjects
-  const { error: deleteError } = await supabase
+  // Fetch existing subjects for this examination (preserve IDs so marks,
+  // which reference examination_subjects.id with ON DELETE CASCADE, are not lost).
+  const { data: existingSubjects } = await supabase
     .from("examination_subjects")
-    .delete()
+    .select("id, class_id, section_id, subject_id, maximum_marks, passing_marks")
     .eq("examination_id", input.examination_id);
 
-  if (deleteError) {
-    return { success: false, error: deleteError.message };
+  const existingMap = new Map<string, string>();
+  for (const s of (existingSubjects || [])) {
+    const r = s as Record<string, unknown>;
+    const key = `${String(r.class_id)}:${String(r.section_id)}:${String(r.subject_id)}`;
+    existingMap.set(key, String(r.id));
   }
 
-  // Insert new subjects
-  if (input.subjects.length > 0) {
-    const { error: insertError } = await supabase.from("examination_subjects").insert(
-      input.subjects.map((subj) => ({
+  // Determine which existing subjects are being removed (not present in input).
+  const inputKeys = new Set<string>();
+  for (const subj of input.subjects) {
+    inputKeys.add(`${subj.class_id}:${subj.section_id}:${subj.subject_id}`);
+  }
+  const toRemove = [...existingMap.keys()].filter((k) => !inputKeys.has(k));
+
+  // Safety: never delete a subject that already has marks entered (cascade would
+  // wipe all marks for that subject). Require marks to be cleared first.
+  if (toRemove.length > 0) {
+    const removeIds = toRemove.map((k) => existingMap.get(k)!);
+    const { data: marksOnRemoved } = await supabase
+      .from("marks")
+      .select("id")
+      .in("examination_subject_id", removeIds);
+    if (marksOnRemoved && marksOnRemoved.length > 0) {
+      return {
+        success: false,
+        error: "Cannot remove subjects that already have marks entered. Clear the marks first.",
+      };
+    }
+  }
+
+  // Delete only removed subjects (safe: verified no marks on them above).
+  if (toRemove.length > 0) {
+    const removeIds = toRemove.map((k) => existingMap.get(k)!);
+    const { error: deleteError } = await supabase
+      .from("examination_subjects")
+      .delete()
+      .in("id", removeIds);
+    if (deleteError) {
+      return { success: false, error: deleteError.message };
+    }
+  }
+
+  // Update existing subjects in place (preserve IDs → marks unaffected) or insert new ones.
+  for (const subj of input.subjects) {
+    const key = `${subj.class_id}:${subj.section_id}:${subj.subject_id}`;
+    const existingId = existingMap.get(key);
+    if (existingId) {
+      const { error: updateError } = await supabase
+        .from("examination_subjects")
+        .update({ maximum_marks: subj.maximum_marks, passing_marks: subj.passing_marks })
+        .eq("id", existingId);
+      if (updateError) {
+        return { success: false, error: updateError.message };
+      }
+    } else {
+      const { error: insertError } = await supabase.from("examination_subjects").insert({
         examination_id: input.examination_id,
         class_id: subj.class_id,
+        section_id: subj.section_id,
         subject_id: subj.subject_id,
         maximum_marks: subj.maximum_marks,
         passing_marks: subj.passing_marks,
         created_at: now,
-      })),
-    );
-
-    if (insertError) {
-      return { success: false, error: insertError.message };
+      });
+      if (insertError) {
+        return { success: false, error: insertError.message };
+      }
     }
   }
 
