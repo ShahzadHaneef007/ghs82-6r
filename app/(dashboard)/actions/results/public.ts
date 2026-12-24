@@ -546,6 +546,15 @@ export async function getStudentsForSectionAndExam({
     });
   }
 
+  students.sort((a, b) => {
+    const ra = a.roll_number || "";
+    const rb = b.roll_number || "";
+    const na = parseInt(ra, 10);
+    const nb = parseInt(rb, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+    return ra.localeCompare(rb, undefined, { numeric: true, sensitivity: "base" });
+  });
+
   return { students, error: null };
 }
 
