@@ -127,7 +127,19 @@ async function fetchStudentResults(
   const { data: srData, error: srError } = await query;
   if (srError) return { results: [], fatherByStudent: new Map(), error: srError.message };
 
-  const list = (srData || []) as Array<Record<string, unknown>>;
+  const sortedList = (srData || []).slice().sort((a, b) => {
+    const ar = a as Record<string, unknown>;
+    const br = b as Record<string, unknown>;
+    const ast = (ar.students as Record<string, unknown> | null) || null;
+    const bst = (br.students as Record<string, unknown> | null) || null;
+    const ra = String(ar.roll_number || (ast && ast.roll_number) || "");
+    const rb = String(br.roll_number || (bst && bst.roll_number) || "");
+    const na = parseInt(ra, 10);
+    const nb = parseInt(rb, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+    return ra.localeCompare(rb, undefined, { numeric: true, sensitivity: "base" });
+  });
+  const list = sortedList as Array<Record<string, unknown>>;
   const ids = list.map((r) => String(r.id));
   const subjectMap = new Map<string, ExaminationSubjectResultSnapshot[]>();
 
