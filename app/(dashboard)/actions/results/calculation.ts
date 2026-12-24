@@ -1311,6 +1311,7 @@ export async function getResultOverview({
     highest_percentage: null,
     lowest_percentage: null,
     students: [],
+      subject_breakdown: [],
   };
 
   const supabase = createClient();
@@ -1392,6 +1393,7 @@ export async function getResultOverview({
         highest_percentage: null,
         lowest_percentage: null,
         students: [],
+      subject_breakdown: [],
       },
       error: snapError.message,
     };
@@ -1455,6 +1457,7 @@ export async function getResultOverview({
           highest_percentage: null,
           lowest_percentage: null,
           students: [],
+      subject_breakdown: [],
         },
         error: srError.message,
       };
@@ -1600,6 +1603,25 @@ export async function getResultOverview({
   const highestPercentage = percentages.length > 0 ? Math.max(...percentages) : null;
   const lowestPercentage = percentages.length > 0 ? Math.min(...percentages) : null;
 
+  const subjectBreakdownMap = new Map<string, { total: number; passed: number; failed: number; absent: number }>();
+  for (const s of allStudentResults) {
+    for (const sr of s.subject_results) {
+      const name = sr.subject_name || "Unknown";
+      if (!subjectBreakdownMap.has(name)) {
+        subjectBreakdownMap.set(name, { total: 0, passed: 0, failed: 0, absent: 0 });
+      }
+      const entry = subjectBreakdownMap.get(name)!;
+      entry.total++;
+      if (sr.result_status === "PASS") entry.passed++;
+      else if (sr.result_status === "FAIL") entry.failed++;
+      else if (sr.result_status === "ABSENT") entry.absent++;
+    }
+  }
+  const subject_breakdown = [...subjectBreakdownMap.entries()].map(([subject_name, v]) => ({
+    subject_name,
+    ...v,
+  }));
+
   allStudentResults.sort((a, b) => {
     const ra = a.roll_number || "";
     const rb = b.roll_number || "";
@@ -1621,6 +1643,7 @@ export async function getResultOverview({
       highest_percentage: highestPercentage !== null ? round2(highestPercentage) : null,
       lowest_percentage: lowestPercentage !== null ? round2(lowestPercentage) : null,
       students: allStudentResults,
+      subject_breakdown,
     },
     error: null,
   };

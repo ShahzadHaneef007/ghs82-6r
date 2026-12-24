@@ -479,6 +479,13 @@ export interface ResultOverview {
   highest_percentage: number | null;
   lowest_percentage: number | null;
   students: ExaminationStudentResultSnapshot[];
+  subject_breakdown: Array<{
+    subject_name: string;
+    total: number;
+    passed: number;
+    failed: number;
+    absent: number;
+  }>;
 }
 
 // ============================================

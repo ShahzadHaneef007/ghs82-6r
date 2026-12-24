@@ -476,6 +476,39 @@ export default function ResultOverviewPage() {
         </Card>
       </div>
 
+      {overview.subject_breakdown && overview.subject_breakdown.length > 0 && (
+        <Card>
+          <CardHeader>
+            <CardTitle>Subject Breakdown</CardTitle>
+            <CardDescription>Per-subject pass/fail/absent counts</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <Table>
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Subject</TableHead>
+                  <TableHead className="text-right">Total</TableHead>
+                  <TableHead className="text-right">Passed</TableHead>
+                  <TableHead className="text-right">Failed</TableHead>
+                  <TableHead className="text-right">Absent</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {overview.subject_breakdown.map((sb) => (
+                  <TableRow key={sb.subject_name}>
+                    <TableCell>{sb.subject_name}</TableCell>
+                    <TableCell className="text-right">{sb.total}</TableCell>
+                    <TableCell className="text-right text-green-700">{sb.passed}</TableCell>
+                    <TableCell className="text-right text-red-700">{sb.failed}</TableCell>
+                    <TableCell className="text-right text-amber-700">{sb.absent}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      )}
+
       {overview.students.length > 0 && (
         <Card>
           <CardHeader>
