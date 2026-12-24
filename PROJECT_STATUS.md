@@ -1514,3 +1514,14 @@ No further action required.
 
 ### Files added
 - supabase/verify_remote.sql (read-only inspection queries)
+
+---
+
+## Remote RPC Verification (2026-12-24)
+
+- Verified via Supabase SQL Editor: import_teacher_assignments_csv has TWO overloads:
+  1. (p_rows jsonb, p_auto_create boolean DEFAULT true) — 2-param
+  2. (p_rows jsonb, p_auto_create boolean DEFAULT true, p_sync boolean DEFAULT false) — 3-param (sync-capable)
+- Application code (pp/(dashboard)/actions/teachers/csv/import.ts) explicitly sends p_sync: sync, resolving to the 3-param overload. No ambiguity in practice.
+- No database changes made. Migration 036 not re-applied.
+- Typecheck passes.
