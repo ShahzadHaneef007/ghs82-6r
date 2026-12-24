@@ -31,6 +31,11 @@ import {
   getMarksWorkflowStatus,
   type MarkEntryInput,
 } from "@/app/(dashboard)/actions/marks/crud";
+import {
+  downloadMarksTemplate,
+  importMarksFromCsv,
+  type MarksCsvImportResult,
+} from "@/app/(dashboard)/actions/marks/csv";
 import { createClient } from "@/lib/supabase/client";
 
 interface StudentMark {
@@ -88,6 +93,12 @@ export default function MarksEntryPage() {
 
   // Local form state - preserves marks while navigating
   const [formData, setFormData] = useState<Record<string, FormValue>>({});
+
+  // CSV import state
+  const [csvFile, setCsvFile] = useState<File | null>(null);
+  const [csvBusy, setCsvBusy] = useState<"idle" | "downloading" | "importing">("idle");
+  const [csvResult, setCsvResult] = useState<MarksCsvImportResult | null>(null);
+  const [csvError, setCsvError] = useState<string | null>(null);
 
   const currentStudent = students[currentIndex];
   const inputRef = useRef<HTMLInputElement>(null);
@@ -237,6 +248,69 @@ export default function MarksEntryPage() {
     updateMark(currentStudent.student_id, "is_absent", checked);
     if (checked) {
       updateMark(currentStudent.student_id, "obtained_marks", null);
+    }
+  }
+
+  // CSV Template Download
+  async function handleDownloadTemplate() {
+    setCsvBusy("downloading");
+    setCsvError(null);
+    setCsvResult(null);
+    try {
+      const result = await downloadMarksTemplate(examinationSubjectId);
+      if (!result.success || !result.csv || !result.filename) {
+        setCsvError(result.error || "Failed to download template.");
+        setCsvBusy("idle");
+        return;
+      }
+      const blob = new Blob([result.csv], { type: "text/csv;charset=utf-8" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url;
+      a.download = result.filename;
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast.success(`Template downloaded: ${result.filename}`);
+    } catch (err) {
+      setCsvError(err instanceof Error ? err.message : "Failed to download template.");
+      toast.error("Failed to download template.");
+    } finally {
+      setCsvBusy("idle");
+    }
+  }
+
+  // CSV Import
+  async function handleImportCsv() {
+    if (!csvFile) return;
+    setCsvBusy("importing");
+    setCsvError(null);
+    setCsvResult(null);
+    try {
+      const result = await importMarksFromCsv(examinationSubjectId, csvFile);
+      if (!result.success) {
+        setCsvError(result.error || "Import failed.");
+        if (result.rowErrors && result.rowErrors.length > 0) {
+          setCsvError(
+            `${result.error}\n${result.rowErrors
+              .slice(0, 10)
+              .map((e) => `Row ${e.row}: ${e.message}`)
+              .join("\n")}`,
+          );
+        }
+        toast.error(result.error || "Import failed.");
+        setCsvBusy("idle");
+        return;
+      }
+      setCsvResult(result);
+      setCsvFile(null);
+      toast.success(`Imported ${result.saved} mark(s).`);
+    } catch (err) {
+      setCsvError(err instanceof Error ? err.message : "Failed to import CSV.");
+      toast.error("Failed to import CSV.");
+    } finally {
+      setCsvBusy("idle");
     }
   }
 
@@ -501,6 +575,69 @@ export default function MarksEntryPage() {
       )}
 
       <div className="space-y-4">
+        {/* CSV Import Section */}
+        <Card>
+          <CardHeader>
+            <CardTitle>CSV Import / Export</CardTitle>
+            <CardDescription>
+              Download a sample template with existing marks pre-filled,
+              then import a CSV file to update marks in bulk.
+            </CardDescription>
+          </CardHeader>
+          <CardContent className="space-y-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+              <Button
+                onClick={handleDownloadTemplate}
+                disabled={csvBusy === "downloading"}
+                variant="outline"
+              >
+                {csvBusy === "downloading" ? "Preparing..." : "Download Sample CSV"}
+              </Button>
+
+              <div className="flex-1">
+                <label className="mb-1 block text-sm font-medium" htmlFor="csv-import-file">
+                  CSV file
+                </label>
+                <Input
+                  id="csv-import-file"
+                  type="file"
+                  accept=".csv,text/csv"
+                  onChange={(event) => {
+                    setCsvFile(event.target.files?.[0] || null);
+                    setCsvError(null);
+                    setCsvResult(null);
+                  }}
+                />
+              </div>
+
+              <Button
+                onClick={handleImportCsv}
+                disabled={!csvFile || csvBusy !== "idle"}
+              >
+                {csvBusy === "importing" ? "Importing..." : "Import CSV"}
+              </Button>
+            </div>
+
+            {csvError && (
+              <div className="rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive whitespace-pre-wrap">
+                {csvError}
+              </div>
+            )}
+
+            {csvResult && (
+              <div className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900">
+                Import complete. Saved {csvResult.saved} mark(s).
+                {csvResult.skipped && csvResult.skipped > 0 && (
+                  <span> Skipped {csvResult.skipped} cell(s).</span>
+                )}
+                <br />
+                Rows: {csvResult.totalRows} total, {csvResult.validRows} valid,
+                {csvResult.invalidRows} with issues.
+              </div>
+            )}
+          </CardContent>
+        </Card>
+
         {isMobile ? (
           // Mobile: student cards with prev/next navigation
           <div className="space-y-3">
