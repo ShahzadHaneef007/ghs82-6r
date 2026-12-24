@@ -12,12 +12,14 @@ export interface CsvIssue {
 export async function importTeacherAssignmentsFromCsv(
   rows: TeacherAssignmentCsvRow[],
   autoCreate: boolean,
+  sync: boolean = false,
 ): Promise<{
   success: boolean;
   error?: string;
   errors?: CsvIssue[];
   inserted?: number;
   updated?: number;
+  deleted?: number;
   total?: number;
   created?: Record<string, number>;
 }> {
@@ -41,13 +43,14 @@ export async function importTeacherAssignmentsFromCsv(
     academic_session: row.academic_session,
   }));
 
-  const { data, error: rpcError } = await supabase.rpc(
-    "import_teacher_assignments_csv",
-    {
-      p_rows: payload,
-      p_auto_create: autoCreate,
-    },
-  );
+    const { data, error: rpcError } = await supabase.rpc(
+      "import_teacher_assignments_csv",
+      {
+        p_rows: payload,
+        p_auto_create: autoCreate,
+        p_sync: sync,
+      },
+    );
 
   if (rpcError) {
     return { success: false, error: rpcError.message };

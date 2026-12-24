@@ -5,7 +5,7 @@ import {
   type TeacherAssignmentCsvRow,
 } from "@/lib/teacher-assignments/teacherAssignmentsCsv";
 
-export async function GET(): Promise<NextResponse> {
+export async function GET(request: Request): Promise<NextResponse> {
   try {
     const supabase = createClient();
     if (!supabase) {
@@ -36,7 +36,35 @@ export async function GET(): Promise<NextResponse> {
       );
     }
 
-    const { data: rows, error } = await supabase
+    const url = new URL(request.url);
+    const classFilter = url.searchParams.get("class");
+    const sectionFilter = url.searchParams.get("section");
+
+    // Resolve class/section names to IDs for filtering
+    let classId: string | null = null;
+    let sectionId: string | null = null;
+
+    if (classFilter) {
+      const { data: classData } = await supabase
+        .from("classes")
+        .select("id")
+        .eq("name", classFilter)
+        .eq("archived", false)
+        .maybeSingle();
+      classId = classData?.id ?? null;
+    }
+
+    if (sectionFilter) {
+      const { data: sectionData } = await supabase
+        .from("sections")
+        .select("id")
+        .eq("name", sectionFilter)
+        .eq("archived", false)
+        .maybeSingle();
+      sectionId = sectionData?.id ?? null;
+    }
+
+    let query = supabase
       .from("teacher_assignments")
       .select(
         `
@@ -50,6 +78,15 @@ export async function GET(): Promise<NextResponse> {
       )
       .eq("status", "ACTIVE")
       .order("created_at", { ascending: true });
+
+    if (classId) {
+      query = query.eq("class_id", classId);
+    }
+    if (sectionId) {
+      query = query.eq("section_id", sectionId);
+    }
+
+    const { data: rows, error } = await query;
 
     if (error) {
       return NextResponse.json(

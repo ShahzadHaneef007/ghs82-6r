@@ -14,6 +14,7 @@ export async function POST(req: Request): Promise<NextResponse> {
     const formData = await req.formData();
     const file = formData.get("file") as File | null;
     const autoCreate = formData.get("autoCreate") !== "false";
+    const sync = formData.get("sync") === "true";
 
     if (!file) {
       return NextResponse.json({ error: "No file provided." }, { status: 400 });
@@ -83,7 +84,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       });
     }
 
-    const result = await importTeacherAssignmentsFromCsv(parsed.rows, autoCreate);
+    const result = await importTeacherAssignmentsFromCsv(parsed.rows, autoCreate, sync);
 
     return NextResponse.json(result, { status: result.success ? 200 : 400 });
   } catch (err) {

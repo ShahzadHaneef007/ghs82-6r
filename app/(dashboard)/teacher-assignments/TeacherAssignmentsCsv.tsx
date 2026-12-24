@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import {
@@ -11,25 +11,62 @@ import {
   CardTitle,
 } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
+import { createClient } from "@/lib/supabase/client";
 
 interface ImportResult {
   success: boolean;
   inserted?: number;
   updated?: number;
   total?: number;
+  deleted?: number;
   created?: Record<string, number>;
   message?: string;
   error?: string;
   errors?: Array<{ row: number; message: string }>;
 }
 
+interface ClassOption { id: string; name: string; }
+interface SectionOption { id: string; name: string; class_id: string; }
+
 export default function TeacherAssignmentsCsv() {
   const router = useRouter();
   const [file, setFile] = useState<File | null>(null);
   const [autoCreate, setAutoCreate] = useState(true);
+  const [syncMode, setSyncMode] = useState(false);
   const [busy, setBusy] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+
+  const [classes, setClasses] = useState<ClassOption[]>([]);
+  const [sections, setSections] = useState<SectionOption[]>([]);
+  const [selectedClass, setSelectedClass] = useState<string>("");
+  const [selectedSection, setSelectedSection] = useState<string>("");
+
+  useEffect(() => {
+    const supabase = createClient();
+    if (!supabase) return;
+    (async () => {
+      const [cls, sec] = await Promise.all([
+        supabase.from("classes").select("id, name").eq("archived", false).order("name"),
+        supabase.from("sections").select("id, name, class_id").eq("archived", false).order("name"),
+      ]);
+      setClasses((cls.data || []) as ClassOption[]);
+      setSections((sec.data || []) as SectionOption[]);
+    })();
+  }, []);
+
+  const filteredSections = sections.filter(
+    (s) => !selectedClass || s.class_id === selectedClass,
+  );
+
+  const exportUrl = `/api/teacher-assignments/export${
+    selectedClass || selectedSection
+      ? `?${new URLSearchParams({
+          ...(selectedClass ? { class: classes.find((c) => c.id === selectedClass)?.name || "" } : {}),
+          ...(selectedSection ? { section: sections.find((s) => s.id === selectedSection)?.name || "" } : {}),
+        }).toString()}`
+      : ""
+  }`;
 
   function handleReset() {
     setFile(null);
@@ -47,6 +84,7 @@ export default function TeacherAssignmentsCsv() {
       const formData = new FormData();
       formData.append("file", file);
       formData.append("autoCreate", autoCreate ? "true" : "false");
+      formData.append("sync", syncMode ? "true" : "false");
       const response = await fetch("/api/teacher-assignments/import", {
         method: "POST",
         body: formData,
@@ -87,13 +125,43 @@ export default function TeacherAssignmentsCsv() {
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-3">
+        {/* Export filters */}
         <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
+          <div className="space-y-2">
+            <label className="mb-1 block text-sm font-medium">Export Class</label>
+            <select
+              value={selectedClass}
+              onChange={(e) => { setSelectedClass(e.target.value); setSelectedSection(""); }}
+              className="border-input bg-background rounded-md px-3 py-2 text-sm w-full sm:w-40"
+            >
+              <option value="">All Classes</option>
+              {classes.map((c) => (
+                <option key={c.id} value={c.id}>{c.name}</option>
+              ))}
+            </select>
+          </div>
+          <div className="space-y-2">
+            <label className="mb-1 block text-sm font-medium">Export Section</label>
+            <select
+              value={selectedSection}
+              onChange={(e) => setSelectedSection(e.target.value)}
+              className="border-input bg-background rounded-md px-3 py-2 text-sm w-full sm:w-40"
+              disabled={!selectedClass}
+            >
+              <option value="">All Sections</option>
+              {filteredSections.map((s) => (
+                <option key={s.id} value={s.id}>{s.name}</option>
+              ))}
+            </select>
+          </div>
           <Button variant="outline" asChild>
-            <a href="/api/teacher-assignments/export">
-              Download Template (existing data)
-            </a>
+            <a href={exportUrl}>Download (filtered)</a>
           </Button>
+        </div>
 
+        <div className="border-t pt-3" />
+
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-end">
           <div className="flex-1">
             <label className="mb-1 block text-sm font-medium" htmlFor="csv-file">
               CSV file
@@ -131,6 +199,16 @@ export default function TeacherAssignmentsCsv() {
           Create missing classes, sections, and subjects
         </label>
 
+        <label className="flex items-center gap-2 text-sm">
+          <input
+            type="checkbox"
+            checked={syncMode}
+            onChange={(event) => setSyncMode(event.target.checked)}
+            disabled={busy}
+          />
+          Sync mode: delete existing assignments for class+section combos in the CSV that are not in the import
+        </label>
+
         {error && (
           <div className="whitespace-pre-wrap rounded-md border border-destructive/30 bg-destructive/10 p-3 text-sm text-destructive">
             {error}
@@ -141,6 +219,7 @@ export default function TeacherAssignmentsCsv() {
           <div className="rounded-md border border-green-300 bg-green-50 p-3 text-sm text-green-900">
             Import complete. Inserted {result.inserted ?? 0}, updated{" "}
             {result.updated ?? 0}, total {result.total ?? 0}.
+            {result.deleted ? ` Deleted ${result.deleted}.` : ""}
             {result.message ? ` ${result.message}` : ""}
             {result.created &&
               Object.values(result.created).some((value) => value > 0) && (
@@ -157,3 +236,4 @@ export default function TeacherAssignmentsCsv() {
     </Card>
   );
 }
+
