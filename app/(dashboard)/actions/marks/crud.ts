@@ -379,23 +379,21 @@ export async function batchSaveMarks(
     // Get section from the examination subject itself
     const sectionId = String((examSubject as Record<string, unknown>).section_id || "") || null;
 
-    let assignmentQuery = supabase
+    // Fetch teacher assignments for this teacher/class/subject/session (section may be null in DB)
+    const { data: assignments } = await supabase
       .from("teacher_assignments")
-      .select("id")
+      .select("section_id")
       .eq("teacher_id", authUser.id)
       .eq("class_id", examSubject.class_id)
       .eq("subject_id", examSubject.subject_id)
       .eq("academic_session_id", examination.academic_session_id);
 
-    if (sectionId) {
-      assignmentQuery = assignmentQuery.eq("section_id", sectionId);
-    } else {
-      assignmentQuery = assignmentQuery.is("section_id", null);
-    }
+    const hasAssignment = (assignments || []).some((a) => {
+      const aSection = String((a as Record<string, unknown>).section_id || "") || null;
+      return aSection === sectionId;
+    });
 
-    const { data: assignment } = await assignmentQuery.maybeSingle();
-
-    if (!assignment) {
+    if (!hasAssignment) {
       return {
         success: false,
         error: "You are not authorized to enter marks for this subject and class-section.",
