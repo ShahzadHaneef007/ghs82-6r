@@ -420,13 +420,20 @@ export async function getStudentsForSectionAndExam({
   ];
   let studentInfoMap = new Map<string, Record<string, unknown>>();
   if (studentIds.length > 0) {
-    const { data: studentRows } = await supabase
-      .from("students")
-      .select("id, first_name, last_name, roll_number, admission_number")
-      .in("id", studentIds);
-    (studentRows || []).forEach((r) => {
-      studentInfoMap.set(String((r as unknown as Record<string, unknown>).id), r as unknown as Record<string, unknown>);
-    });
+    try {
+      const { data: studentRows, error: stError } = await supabase
+        .from("students")
+        .select("id, first_name, last_name, roll_number, admission_number")
+        .in("id", studentIds);
+      if (stError) {
+        return { students: [], error: stError.message };
+      }
+      (studentRows || []).forEach((r) => {
+        studentInfoMap.set(String((r as unknown as Record<string, unknown>).id), r as unknown as Record<string, unknown>);
+      });
+    } catch (stErr) {
+      return { students: [], error: stErr instanceof Error ? stErr.message : "Failed to load student info." };
+    }
   }
 
   // Get subject results for all students in parallel
@@ -434,58 +441,73 @@ export async function getStudentsForSectionAndExam({
     {};
 
   if (studentResultIds.length > 0) {
-    const { data: subjectResults, error: subError } = await supabase
-      .from("examination_subject_result")
-      .select("*")
-      .in("student_result_id", studentResultIds);
+    try {
+      const { data: subjectResults, error: subError } = await supabase
+        .from("examination_subject_result")
+        .select("*")
+        .in("student_result_id", studentResultIds);
 
-    if (!subError && subjectResults) {
-      const esIds = Array.from(
-        new Set(
-          (subjectResults as Array<Record<string, unknown>>).map((r) =>
-            String(r.examination_subject_id),
-          ),
-        ),
-      );
-      const subjectNameMap = await resolveSubjectNames(supabase, esIds);
-      for (const sr of subjectResults as Array<Record<string, unknown>>) {
-        const sid = String(sr.student_result_id);
-        const isAbsent = Boolean(sr.is_absent);
-        const obtainedMarks =
-          sr.obtained_marks === null || sr.obtained_marks === undefined
-            ? null
-            : Number(sr.obtained_marks);
-        const columnName = (sr.subject_name as string | null) || null;
-        subjectsByStudent[sid] = [
-          ...(subjectsByStudent[sid] || []),
-          {
-            id: String(sr.id || ""),
-            examination_subject_id: String(sr.examination_subject_id || ""),
-            subject_name:
-              columnName || subjectNameMap.get(String(sr.examination_subject_id)) || null,
-            maximum_marks: Number(sr.maximum_marks) || 0,
-            passing_marks: Number(sr.passing_marks) || 0,
-            obtained_marks: obtainedMarks,
-            is_absent: isAbsent,
-            percentage:
-              sr.percentage === null || sr.percentage === undefined
-                ? null
-                : Number(sr.percentage),
-            result_status: isAbsent
-              ? "ABSENT"
-              : obtainedMarks === null
-                ? "PENDING"
-                : obtainedMarks >= Number(sr.passing_marks || 0)
-                  ? "PASS"
-                  : "FAIL",
-            grade: (sr.grade as string) || null,
-            grade_point:
-              sr.grade_point === null || sr.grade_point === undefined
-                ? null
-                : Number(sr.grade_point),
-          },
-        ];
+      if (subError) {
+        return { students: [], error: subError.message };
       }
+
+      if (subjectResults) {
+        const esIds = Array.from(
+          new Set(
+            (subjectResults as Array<Record<string, unknown>>).map((r) =>
+              String(r.examination_subject_id),
+            ),
+          ),
+        );
+        let subjectNameMap = new Map<string, string>();
+        if (esIds.length > 0) {
+          try {
+            subjectNameMap = await resolveSubjectNames(supabase, esIds);
+          } catch {
+            subjectNameMap = new Map<string, string>();
+          }
+        }
+        for (const sr of subjectResults as Array<Record<string, unknown>>) {
+          const sid = String(sr.student_result_id);
+          const isAbsent = Boolean(sr.is_absent);
+          const obtainedMarks =
+            sr.obtained_marks === null || sr.obtained_marks === undefined
+              ? null
+              : Number(sr.obtained_marks);
+          const columnName = (sr.subject_name as string | null) || null;
+          subjectsByStudent[sid] = [
+            ...(subjectsByStudent[sid] || []),
+            {
+              id: String(sr.id || ""),
+              examination_subject_id: String(sr.examination_subject_id || ""),
+              subject_name:
+                columnName || subjectNameMap.get(String(sr.examination_subject_id)) || null,
+              maximum_marks: Number(sr.maximum_marks) || 0,
+              passing_marks: Number(sr.passing_marks) || 0,
+              obtained_marks: obtainedMarks,
+              is_absent: isAbsent,
+              percentage:
+                sr.percentage === null || sr.percentage === undefined
+                  ? null
+                  : Number(sr.percentage),
+              result_status: isAbsent
+                ? "ABSENT"
+                : obtainedMarks === null
+                  ? "PENDING"
+                  : obtainedMarks >= Number(sr.passing_marks || 0)
+                    ? "PASS"
+                    : "FAIL",
+              grade: (sr.grade as string) || null,
+              grade_point:
+                sr.grade_point === null || sr.grade_point === undefined
+                  ? null
+                  : Number(sr.grade_point),
+            },
+          ];
+        }
+      }
+    } catch (subErr) {
+      return { students: [], error: subErr instanceof Error ? subErr.message : "Failed to load subject results." };
     }
   }
 
