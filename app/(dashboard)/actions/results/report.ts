@@ -131,22 +131,44 @@ async function fetchStudentResults(
   const ids = list.map((r) => String(r.id));
   const subjectMap = new Map<string, ExaminationSubjectResultSnapshot[]>();
 
+  // Resolve subject names reliably: fetch examination_subjects with their
+  // linked subjects.name in a separate query instead of relying on nested
+  // embed paths that can silently return null when FK constraint names differ.
+  const subjectNameByExamSubject = new Map<string, string>();
   if (ids.length > 0) {
     const { data: subjData, error: subjError } = await supabase
       .from("examination_subject_result")
-      .select(
-        "*, examination_subjects!examination_subject_result_examination_subject_id_fkey (subjects!examination_subjects_subject_id_fkey (name))",
-      )
+      .select("*")
       .in("student_result_id", ids);
     if (subjError) return { results: [], fatherByStudent: new Map(), error: subjError.message };
+
+    const examSubjectIds = Array.from(
+      new Set((subjData || []).map((r) => String((r as Record<string, unknown>).examination_subject_id))),
+    );
+
+    if (examSubjectIds.length > 0) {
+      const { data: esData } = await supabase
+        .from("examination_subjects")
+        .select(
+          "id, subjects!examination_subjects_subject_id_fkey (name)",
+        )
+        .in("id", examSubjectIds);
+      for (const es of esData || []) {
+        const e = es as Record<string, unknown>;
+        const subjectsRel = (e.subjects as Record<string, unknown> | null) ?? null;
+        const name = subjectsRel ? String(subjectsRel.name || "") : null;
+        if (name) subjectNameByExamSubject.set(String(e.id), name);
+      }
+    }
+
     for (const row of subjData || []) {
       const r = row as Record<string, unknown>;
-      const es = r.examination_subjects as Record<string, unknown> | null;
-      const subj = es?.subjects as Record<string, unknown> | null;
+      const columnName = (r.subject_name as string | null) || null;
+      const resolvedName = columnName || subjectNameByExamSubject.get(String(r.examination_subject_id)) || null;
       const item: ExaminationSubjectResultSnapshot = {
         id: String(r.id),
         examination_subject_id: String(r.examination_subject_id),
-        subject_name: (r.subject_name as string | null) || (subj ? String(subj.name || "") || null : null),
+        subject_name: resolvedName,
         maximum_marks: Number(r.maximum_marks),
         passing_marks: Number(r.passing_marks),
         obtained_marks: r.obtained_marks === null || r.obtained_marks === undefined ? null : Number(r.obtained_marks),

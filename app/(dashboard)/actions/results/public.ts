@@ -78,6 +78,26 @@ function normalizeStudent(
   return arr[0] ?? null;
 }
 
+async function resolveSubjectNames(
+  supabase: ReturnType<typeof createClient>,
+  examinationSubjectIds: string[],
+): Promise<Map<string, string>> {
+  const result = new Map<string, string>();
+  if (!supabase) return result;
+  if (examinationSubjectIds.length === 0) return result;
+  const { data } = await supabase
+    .from("examination_subjects")
+    .select("id, subjects!examination_subjects_subject_id_fkey (name)")
+    .in("id", examinationSubjectIds);
+  for (const es of data || []) {
+    const e = es as Record<string, unknown>;
+    const subjectsRel = (e.subjects as Record<string, unknown> | null) ?? null;
+    const name = subjectsRel ? String(subjectsRel.name || "") : null;
+    if (name) result.set(String(e.id), name);
+  }
+  return result;
+}
+
 async function getSchool(): Promise<SchoolInfo | null> {
   const school = await getReportSchoolInfo().catch(() => null);
   if (!school) return null;
@@ -372,6 +392,14 @@ export async function getStudentsForSectionAndExam({
       .in("student_result_id", studentResultIds);
 
     if (!subError && subjectResults) {
+      const esIds = Array.from(
+        new Set(
+          (subjectResults as Array<Record<string, unknown>>).map((r) =>
+            String(r.examination_subject_id),
+          ),
+        ),
+      );
+      const subjectNameMap = await resolveSubjectNames(supabase, esIds);
       for (const sr of subjectResults as Array<Record<string, unknown>>) {
         const sid = String(sr.student_result_id);
         const isAbsent = Boolean(sr.is_absent);
@@ -379,12 +407,14 @@ export async function getStudentsForSectionAndExam({
           sr.obtained_marks === null || sr.obtained_marks === undefined
             ? null
             : Number(sr.obtained_marks);
+        const columnName = (sr.subject_name as string | null) || null;
         subjectsByStudent[sid] = [
           ...(subjectsByStudent[sid] || []),
           {
             id: String(sr.id || ""),
             examination_subject_id: String(sr.examination_subject_id || ""),
-            subject_name: (sr.subject_name as string) || null,
+            subject_name:
+              columnName || subjectNameMap.get(String(sr.examination_subject_id)) || null,
             maximum_marks: Number(sr.maximum_marks) || 0,
             passing_marks: Number(sr.passing_marks) || 0,
             obtained_marks: obtainedMarks,
@@ -560,16 +590,26 @@ export async function getStudentResultPublic({
 
   const subjects: ExaminationSubjectResultSnapshot[] = [];
   if (!subError && subjectResults) {
+    const esIds = Array.from(
+      new Set(
+        (subjectResults as Array<Record<string, unknown>>).map((r) =>
+          String(r.examination_subject_id),
+        ),
+      ),
+    );
+    const subjectNameMap = await resolveSubjectNames(supabase, esIds);
     for (const sr of subjectResults as Array<Record<string, unknown>>) {
       const isAbsent = Boolean(sr.is_absent);
       const obtainedMarks =
         sr.obtained_marks === null || sr.obtained_marks === undefined
           ? null
           : Number(sr.obtained_marks);
+      const columnName = (sr.subject_name as string | null) || null;
       subjects.push({
         id: String(sr.id || ""),
         examination_subject_id: String(sr.examination_subject_id || ""),
-        subject_name: (sr.subject_name as string) || null,
+        subject_name:
+          columnName || subjectNameMap.get(String(sr.examination_subject_id)) || null,
         maximum_marks: Number(sr.maximum_marks) || 0,
         passing_marks: Number(sr.passing_marks) || 0,
         obtained_marks: obtainedMarks,
