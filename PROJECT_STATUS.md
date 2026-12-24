@@ -1525,3 +1525,18 @@ No further action required.
 - Application code (pp/(dashboard)/actions/teachers/csv/import.ts) explicitly sends p_sync: sync, resolving to the 3-param overload. No ambiguity in practice.
 - No database changes made. Migration 036 not re-applied.
 - Typecheck passes.
+
+---
+
+## Remote Migration Reconciliation (verified via Supabase CLI)
+
+- Linked project: hjmjxbuqajrwulyrczu ("School Management System", ACTIVE_HEALTHY, ap-northeast-2).
+- supabase link completed successfully; supabase/config.toml should now be present.
+- Remote migration history (via supabase migration list --remote):
+  - Applied (001–007): remote column populated.
+  - NOT applied (008–037): remote column empty.
+- This contradicts the earlier claim that 017, 019, 020, 021 were applied remotely.
+- Duplicate migration numbers present locally: three 030 files (announcements, backfill_subject_name, public_students_read).
+- No conflicts detected by CLI; pending migrations 008–037.
+- No database changes made (no push, no migration up, no reset).
+- Next step (awaiting approval): apply pending migrations 008–037 in order.
