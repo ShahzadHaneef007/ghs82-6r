@@ -178,15 +178,9 @@ export async function getPublishedExaminationsForSession({
     return { examinations: [], error: "Supabase is not configured." };
   }
 
-  const { data, error } = await supabase
+  const { data: snapshots, error } = await supabase
     .from("examination_result_snapshot")
-    .select(
-      `
-      examination_id,
-      examinations (title, examination_type),
-      published_at
-    `,
-    )
+    .select("examination_id, published_at")
     .eq("academic_session_id", academic_session_id)
     .not("published_at", "is", null)
     .order("published_at", { ascending: false });
@@ -195,20 +189,34 @@ export async function getPublishedExaminationsForSession({
     return { examinations: [], error: error.message };
   }
 
+  const snapshotRows = snapshots || [];
+  if (snapshotRows.length === 0) {
+    return { examinations: [], error: null };
+  }
+
+  const examIds = [...new Set(snapshotRows.map((s) => String(s.examination_id)))];
+
+  const { data: exams, error: examsError } = await supabase
+    .from("examinations")
+    .select("id, title, examination_type")
+    .in("id", examIds)
+    .order("title");
+
+  if (examsError) {
+    return { examinations: [], error: examsError.message };
+  }
+
   const seen = new Set<string>();
   const examinations: PublicExamination[] = [];
-  for (const s of (data || []) as Array<Record<string, unknown>>) {
-    const exams =
-      (s.examinations as Array<{ title: string; examination_type: string }> |
-        null) ?? null;
-    const exam = exams?.[0];
-    if (!exam || seen.has(exam.title)) continue;
-    seen.add(exam.title);
+  for (const exam of exams as Array<Record<string, unknown>>) {
+    const title = String(exam.title || "");
+    if (!title || seen.has(title)) continue;
+    seen.add(title);
     examinations.push({
-      id: String(s.examination_id),
-      title: exam.title || "",
-      examination_type: exam.examination_type || "",
-      published_at: String(s.published_at || ""),
+      id: String(exam.id),
+      title,
+      examination_type: String(exam.examination_type || ""),
+      published_at: "",
     });
   }
 
@@ -228,14 +236,9 @@ export async function getClassesForExamination({
     return { classes: [], error: "Supabase is not configured." };
   }
 
-  const { data, error } = await supabase
+  const { data: snapshots, error } = await supabase
     .from("examination_result_snapshot")
-    .select(
-      `
-      class_id,
-      classes (name)
-    `,
-    )
+    .select("class_id")
     .eq("examination_id", examination_id)
     .not("published_at", "is", null);
 
@@ -243,18 +246,33 @@ export async function getClassesForExamination({
     return { classes: [], error: error.message };
   }
 
-  const seen = new Set<string>();
-  const classes: PublicClass[] = [];
-  for (const s of (data || []) as Array<Record<string, unknown>>) {
-    const classesArr =
-      (s.classes as Array<{ name: string }> | null) ?? null;
-    const c = classesArr?.[0];
-    if (!c || seen.has(c.name)) continue;
-    seen.add(c.name);
-    classes.push({ id: String(s.class_id), name: c.name });
+  const snapshotRows = snapshots || [];
+  if (snapshotRows.length === 0) {
+    return { classes: [], error: null };
   }
 
-  return { classes, error: null };
+  const classIds = [...new Set(snapshotRows.map((s) => String(s.class_id)))];
+
+  const { data: classes, error: classesError } = await supabase
+    .from("classes")
+    .select("id, name")
+    .in("id", classIds)
+    .order("name");
+
+  if (classesError) {
+    return { classes: [], error: classesError.message };
+  }
+
+  const seen = new Set<string>();
+  const results: PublicClass[] = [];
+  for (const c of classes as Array<Record<string, unknown>>) {
+    const name = String(c.name || "");
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    results.push({ id: String(c.id), name });
+  }
+
+  return { classes: results, error: null };
 }
 
 export async function getSectionsForClassAndExam({
@@ -272,14 +290,9 @@ export async function getSectionsForClassAndExam({
     return { sections: [], error: "Supabase is not configured." };
   }
 
-  const { data, error } = await supabase
+  const { data: snapshots, error } = await supabase
     .from("examination_result_snapshot")
-    .select(
-      `
-      section_id,
-      sections (name)
-    `,
-    )
+    .select("section_id")
     .eq("examination_id", examination_id)
     .eq("class_id", class_id)
     .not("published_at", "is", null);
@@ -288,18 +301,33 @@ export async function getSectionsForClassAndExam({
     return { sections: [], error: error.message };
   }
 
-  const seen = new Set<string>();
-  const sections: PublicSection[] = [];
-  for (const s of (data || []) as Array<Record<string, unknown>>) {
-    const sectionsArr =
-      (s.sections as Array<{ name: string }> | null) ?? null;
-    const sec = sectionsArr?.[0];
-    if (!sec || seen.has(sec.name)) continue;
-    seen.add(sec.name);
-    sections.push({ id: String(s.section_id), name: sec.name });
+  const snapshotRows = snapshots || [];
+  if (snapshotRows.length === 0) {
+    return { sections: [], error: null };
   }
 
-  return { sections, error: null };
+  const sectionIds = [...new Set(snapshotRows.map((s) => String(s.section_id)))];
+
+  const { data: sections, error: sectionsError } = await supabase
+    .from("sections")
+    .select("id, name")
+    .in("id", sectionIds)
+    .order("name");
+
+  if (sectionsError) {
+    return { sections: [], error: sectionsError.message };
+  }
+
+  const seen = new Set<string>();
+  const results: PublicSection[] = [];
+  for (const s of sections as Array<Record<string, unknown>>) {
+    const name = String(s.name || "");
+    if (!name || seen.has(name)) continue;
+    seen.add(name);
+    results.push({ id: String(s.id), name });
+  }
+
+  return { sections: results, error: null };
 }
 
 export async function getStudentsForSectionAndExam({
@@ -318,20 +346,10 @@ export async function getStudentsForSectionAndExam({
   if (!supabase) {
     return { students: [], error: "Supabase is not configured." };
   }
-
   // Find the published snapshot for this exam+class+section
   const { data: snapshots, error: snapError } = await supabase
     .from("examination_result_snapshot")
-    .select(
-      `
-      id,
-      examinations (title, examination_type),
-      classes (name),
-      sections (name),
-      academic_sessions (name),
-      published_at
-    `,
-    )
+    .select("id, examination_id, class_id, section_id, academic_session_id, published_at")
     .eq("examination_id", examination_id)
     .eq("class_id", class_id)
     .eq("section_id", section_id)
@@ -349,19 +367,23 @@ export async function getStudentsForSectionAndExam({
   }
 
   const snapshotId = String(snapshot.id);
-  const exams =
-    (snapshot.examinations as Array<{ title: string }> | null) ?? null;
-  const classes =
-    (snapshot.classes as Array<{ name: string }> | null) ?? null;
-  const sections =
-    (snapshot.sections as Array<{ name: string }> | null) ?? null;
-  const sessions =
-    (snapshot.academic_sessions as Array<{ name: string }> | null) ?? null;
+  const snapshotExamId = String(snapshot.examination_id);
+  const snapshotClassId = String(snapshot.class_id);
+  const snapshotSectionId = String(snapshot.section_id);
+  const snapshotSessionId = String(snapshot.academic_session_id);
 
-  const examination_title = exams?.[0]?.title || null;
-  const class_name = classes?.[0]?.name || null;
-  const section_name = sections?.[0]?.name || null;
-  const session_name = sessions?.[0]?.name || null;
+  const [exam, cls, sec, sess] = await Promise.all([
+    supabase.from("examinations").select("title, examination_type").eq("id", snapshotExamId).maybeSingle(),
+    supabase.from("classes").select("name").eq("id", snapshotClassId).maybeSingle(),
+    supabase.from("sections").select("name").eq("id", snapshotSectionId).maybeSingle(),
+    supabase.from("academic_sessions").select("name").eq("id", snapshotSessionId).maybeSingle(),
+  ]);
+
+  const examination_title =
+    String((exam.data as unknown as Record<string, unknown> | null)?.title || "");
+  const class_name = String((cls.data as unknown as Record<string, unknown> | null)?.name || "");
+  const section_name = String((sec.data as unknown as Record<string, unknown> | null)?.name || "");
+  const session_name = String((sess.data as unknown as Record<string, unknown> | null)?.name || "");
   const published_at = (snapshot.published_at as string) || null;
 
   // Get student results for this snapshot
@@ -370,6 +392,7 @@ export async function getStudentsForSectionAndExam({
     .select(
       `
       id,
+      student_id,
       total_obtained_marks,
       total_maximum_marks,
       overall_percentage,
@@ -379,9 +402,6 @@ export async function getStudentsForSectionAndExam({
       total_absent_subjects,
       total_pending_subjects,
       total_subjects,
-      students!examination_student_result_student_id_fkey (
-        first_name, last_name, roll_number, admission_number
-      )
     `,
     )
     .eq("snapshot_id", snapshotId);
@@ -391,12 +411,28 @@ export async function getStudentsForSectionAndExam({
   }
 
   const studentResultIds = (studentResults || []).map(
-    (r) => String((r as Record<string, unknown>).id),
+    (r) => String((r as unknown as Record<string, unknown>).id),
   );
+
+  // Get student info separately
+  const studentIds = [
+    ...new Set((studentResults || []).map((r) => String((r as unknown as Record<string, unknown>).student_id))),
+  ];
+  let studentInfoMap = new Map<string, Record<string, unknown>>();
+  if (studentIds.length > 0) {
+    const { data: studentRows } = await supabase
+      .from("students")
+      .select("id, first_name, last_name, roll_number, admission_number")
+      .in("id", studentIds);
+    (studentRows || []).forEach((r) => {
+      studentInfoMap.set(String((r as unknown as Record<string, unknown>).id), r as unknown as Record<string, unknown>);
+    });
+  }
 
   // Get subject results for all students in parallel
   const subjectsByStudent: Record<string, ExaminationSubjectResultSnapshot[]> =
     {};
+
   if (studentResultIds.length > 0) {
     const { data: subjectResults, error: subError } = await supabase
       .from("examination_subject_result")
@@ -454,24 +490,18 @@ export async function getStudentsForSectionAndExam({
   }
 
   const students: PublicStudentResult[] = [];
-  for (const r of (studentResults || []) as Array<Record<string, unknown>>) {
-    const student = normalizeStudent(
-      r.students as
-        | Record<string, unknown>
-        | Array<Record<string, unknown>>
-        | null
-        | undefined,
-    );
+  for (const r of (studentResults || []) as unknown as Array<Record<string, unknown>>) {
+    const student = studentInfoMap.get(String((r as unknown as Record<string, unknown>).student_id));
     const sid = String(r.id || "");
     students.push({
       id: sid,
       student_name:
-        student && typeof student.first_name === "string"
-          ? `${student.first_name} ${student.last_name || ""}`.trim()
+        student && typeof (student as unknown as Record<string, unknown>).first_name === "string"
+          ? `${String((student as unknown as Record<string, unknown>).first_name || "")} ${String((student as unknown as Record<string, unknown>).last_name || "")}`.trim()
           : null,
-      roll_number: student ? (student.roll_number as string | null) : null,
+      roll_number: student ? (((student as unknown as Record<string, unknown>).roll_number as string | null)) : null,
       admission_number: student
-        ? (student.admission_number as string | null)
+        ? (((student as unknown as Record<string, unknown>).admission_number as string | null))
         : null,
       examination_title,
       class_name,
