@@ -158,6 +158,16 @@ export async function downloadMarksTemplate(
     });
   }
 
+  // Sort students by roll number (numeric-aware)
+  const sortedStudents = (students || []).slice().sort((a, b) => {
+    const ra = String((a as Record<string, unknown>).roll_number || "");
+    const rb = String((b as Record<string, unknown>).roll_number || "");
+    const na = parseInt(ra, 10);
+    const nb = parseInt(rb, 10);
+    if (!Number.isNaN(na) && !Number.isNaN(nb) && na !== nb) return na - nb;
+    return ra.localeCompare(rb, undefined, { numeric: true, sensitivity: "base" });
+  });
+
   // Build CSV
   const headers = [
     "Academic Session",
@@ -178,7 +188,7 @@ export async function downloadMarksTemplate(
 
   const lines: string[] = [headers.join(",")];
 
-  for (const student of students || []) {
+  for (const student of sortedStudents) {
     const st = student as Record<string, unknown>;
     const studentId = String(st.id);
     const mark = marksMap.get(studentId);
