@@ -1,6 +1,7 @@
 "use server";
 
 import { createClient } from "@/lib/supabase/server";
+import { resolveEligibleStudentIds } from "@/lib/marks/eligibility";
 import { batchSaveMarks } from "@/app/(dashboard)/actions/marks/crud";
 import { revalidatePath } from "next/cache";
 
@@ -104,7 +105,19 @@ export async function downloadMarksTemplate(
   const sectionName = sections ? String(sections.name || "") : "";
   const subjectName = subjects ? String(subjects.name || "") : "";
 
-  // Fetch students with their existing marks
+  // Fetch eligible students for this examination subject
+  const academicSessionId = exams ? String(exams.academic_session_id || "") : "";
+  const sectionId = String(record.section_id || "") || null;
+  const classId = String(record.class_id || "");
+  const subjectId = String(record.subject_id || "");
+
+  const { ids: eligibleIds } = await resolveEligibleStudentIds(supabase, {
+    classId,
+    sectionId: sectionId || null,
+    academicSessionId,
+    subjectId,
+  });
+
   const { data: students, error: studentError } = await supabase
     .from("students")
     .select(
@@ -118,7 +131,9 @@ export async function downloadMarksTemplate(
     )
     .eq("class_id", record.class_id)
     .eq("section_id", record.section_id)
+    .eq("academic_session_id", academicSessionId)
     .eq("status", "ACTIVE")
+    .in("id", eligibleIds && eligibleIds.length > 0 ? eligibleIds : ["__none__"])
     .order("roll_number");
 
   if (studentError) {
