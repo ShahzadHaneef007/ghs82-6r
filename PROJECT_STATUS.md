@@ -1736,3 +1736,20 @@ pm run build � passes (no prerender errors)
 - `npm run build` — passes (79 pages)
 - Committed `3c397be`, pushed to main
 - Live testing not performed (no teacher credentials available)
+
+---
+
+### Publish Final Results Missing Groups Fix (2026-12-25)
+
+**Root cause:** `listPublishableClassSections()` in `app/(dashboard)/actions/results/calculation.ts` required a matching row in `examination_classes` for each examination+class+section group before showing it in "Publish Final Results". If `examination_classes` didn't have a row (e.g., after `updateExaminationClasses` removed the class-section, or subjects were added via `updateExaminationSubjects` without updating `examination_classes`), the group was excluded even when all subjects had `mark_status = PUBLISHED`.
+
+**Fix:** Removed the `examination_classes` dependency. Candidates now come directly from `publishableExamClassSections` (derived from `examination_subjects` where all subjects are PUBLISHED). Only the snapshot-existence check remains. This means any class-section with all subjects PUBLISHED and no existing snapshot will appear in "Publish Final Results".
+
+**File changed:** `app/(dashboard)/actions/results/calculation.ts` — removed `examination_classes` query and filter; candidates filtered directly from publishable groups.
+
+**Verification:**
+- `npx tsc --noEmit` — passes (0 errors)
+- `npx eslint` — passes (0 errors, 0 warnings)
+- `npm run build` — passes (79 pages)
+- Committed `f15db60`, pushed to main
+- Live testing not performed (no admin credentials available)
