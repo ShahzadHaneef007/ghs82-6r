@@ -459,10 +459,19 @@ export async function batchSaveMarks(
 
   const now = new Date().toISOString();
 
+  const seenMarks = new Set<string>();
+  const uniqueMarks: MarkEntryInput[] = [];
+  for (const m of marks) {
+    const key = `${m.examination_subject_id}|${m.student_id}`;
+    if (seenMarks.has(key)) continue;
+    seenMarks.add(key);
+    uniqueMarks.push(m);
+  }
+
   const { error } = await supabase
     .from("marks")
     .upsert(
-      marks.map((m) => ({
+      uniqueMarks.map((m) => ({
         examination_subject_id: m.examination_subject_id,
         student_id: m.student_id,
         obtained_marks: m.obtained_marks,
@@ -481,7 +490,7 @@ export async function batchSaveMarks(
 
   revalidatePath(`/marks/entry/${examinationSubjectId}`);
 
-  return { success: true, savedCount: marks.length };
+  return { success: true, savedCount: uniqueMarks.length };
 }
 
 /**
