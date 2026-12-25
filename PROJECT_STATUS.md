@@ -1717,3 +1717,22 @@ pm run build — passes (no prerender errors)
 - `npm run build` - passes (79 pages)
 - Committed `98c031e`, pushed to main
 - Live testing not performed (no teacher credentials available)
+
+---
+
+### Teacher Assignment CSV Import Column Fix (2026-12-25)
+
+**Root cause:** Migration `037_teacher_assignments_csv_sync_full.sql` recreated `import_teacher_assignments_csv` with a column reference bug in Pass 2 (sync delete). The subquery aliased `jsonb_array_elements(v_resolved) as ir2(item2)` but referenced `ir2.item` instead of `ir2.item2` on lines 312-315, causing `column ir2.item does not exist` when `p_sync=true`.
+
+**Fix:** Created migration `039_fix_teacher_csv_import_column.sql` that recreates the function with all four `ir2.item` references corrected to `ir2.item2`:
+- `(ir2.item2->>'subject_id')::uuid`
+- `(ir2.item2->>'class_id')::uuid`
+- `(ir2.item2->>'section_id')::uuid`
+- `(ir2.item2->>'session_id')::uuid`
+
+**Applied:** Migration `039` applied to remote Supabase DB via `supabase db push --remote --yes`.
+
+**Verification:**
+- `npm run build` â€” passes (79 pages)
+- Committed `3c397be`, pushed to main
+- Live testing not performed (no teacher credentials available)
