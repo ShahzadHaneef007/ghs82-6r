@@ -1639,3 +1639,49 @@ pm run build — passes (no prerender errors)
 
 ### Remaining limitations
 - Live Vercel testing pending redeploy
+
+---
+
+### Homepage Announcements (completed 2026-12-25)
+
+**Database migration:** `supabase/migrations/038_homepage_announcements_fields.sql` (new)
+- Extended `public.announcements` table with `message`, `category` (Results/Notice/General check constraint), `target_url`, `is_active`, `display_order` columns
+- RLS: anon/authenticated `SELECT` only where `is_active = true`; ADMIN `FOR ALL` via `public.is_admin_user()`
+- Index: `idx_announcements_active_order` on (is_active, display_order ASC, date DESC)
+
+**Server actions:** `app/(dashboard)/actions/settings/crud.ts` (updated)
+- `getActiveAnnouncements()` - public read, active only, ordered by display_order, limit 20
+- `getAnnouncements()` - admin read all, ordered by display_order
+- `createAnnouncement()` / `updateAnnouncement()` - admin-only via `getAdminId()`, URL validation (relative `/` path or https://), revalidate `/` and `/settings`
+- `deleteAnnouncement()` - admin-only
+
+**Types:** `types/index.ts` (updated)
+- `AnnouncementCategory` type: `"Results" | "Notice" | "General"`
+- `Announcement` interface: id, title, message, category, target_url, is_active, display_order, timestamps
+- `AnnouncementInput` interface: matching input fields
+
+**Admin UI:** `app/(dashboard)/settings/AnnouncementsManager.tsx` (rewritten)
+- Form: Title, Message, Category (Results/Notice/General), Destination URL, Display Order, Active toggle
+- List: all announcements with Enable/Disable, Edit, Delete actions
+- Settings page (`/settings`) unchanged structure; Announcements section integrated
+
+**Public homepage:** `app/(public)/page.tsx` (updated)
+- "Latest Announcements" section below hero banner, above Contact
+- Category-based styling: Results (green), Notice (amber), General (blue)
+- Each card: title, message, category badge, "View Results" / "View Details" link to target_url
+- Hidden when no active announcements exist
+- Ordered by display_order
+
+**Security:**
+- Public reads only active announcements (RLS: `is_active = true`)
+- All writes require ADMIN role (`is_admin_user()`)
+- Destination URL validated: relative path starting with `/` or `https://` only
+- Service-role keys never exposed
+
+**Verification:**
+- `npx tsc --noEmit` - passes (0 errors)
+- `npx eslint` on changed files - passes (0 errors, 0 warnings)
+- `npm run build` - passes (79 pages)
+- Migration `038` applied to remote Supabase DB
+- Committed `874f813`, pushed to main
+- Live ADMIN/TEACHER account testing not performed (no credentials available)
