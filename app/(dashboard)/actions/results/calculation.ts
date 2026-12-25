@@ -1760,20 +1760,6 @@ export async function listPublishableClassSections(): Promise<{
     return { groups: [], error: null };
   }
 
-  const examClassKeys = new Set(
-    publishableExamClassSections.map(
-      (g) => `${g.examination_id}:${g.class_id}:${g.section_id}`,
-    ),
-  );
-
-  const { data: examClasses, error: ecError } = await supabase
-    .from("examination_classes")
-    .select("examination_id, class_id, section_id")
-    .in("examination_id", [...new Set(publishableExamClassSections.map((g) => g.examination_id))]);
-  if (ecError) {
-    return { groups: [], error: ecError.message };
-  }
-
   const { data: snapshots } = await supabase
     .from("examination_result_snapshot")
     .select("examination_id, class_id, section_id");
@@ -1784,11 +1770,9 @@ export async function listPublishableClassSections(): Promise<{
     }),
   );
 
-  const candidates = (examClasses || []).filter((ec) => {
-    const r = ec as Record<string, unknown>;
-    const sectionKey = `${String(r.examination_id)}:${String(r.class_id)}:${String(r.section_id)}`;
-    return examClassKeys.has(sectionKey) && !snapshotKeys.has(sectionKey);
-  });
+  const candidates = publishableExamClassSections.filter(
+    (g) => !snapshotKeys.has(`${g.examination_id}:${g.class_id}:${g.section_id}`),
+  );
 
   if (candidates.length === 0) {
     return { groups: [], error: null };
