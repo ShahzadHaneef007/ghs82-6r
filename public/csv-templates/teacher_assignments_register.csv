@@ -1,0 +1,11 @@
+# Teacher Assignments Register CSV Template
+# Mandatory fields: teacher_name, class, section, academic_session
+# Optional fields: subject (leave empty for attendance assignments)
+# Empty subject = attendance assignment (one teacher per class-section-session)
+# Subject present = subject teaching assignment (one teacher per class-section-subject-session)
+# Remove these comment lines before importing.
+teacher_name,class,section,subject,academic_session
+Mr. Asad Raza,8,A,Mathematics,2026-2027
+Ms. Sara Ahmed,8,B,,2026-2027
+,,,,
+,,,,

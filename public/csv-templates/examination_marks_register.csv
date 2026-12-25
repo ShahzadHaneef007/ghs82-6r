@@ -1,0 +1,15 @@
+# Examination Marks Register CSV Template
+# Mandatory fields: academic_session, examination, class, section, subject, admission_number OR roll_number (one is required for identification)
+# Optional fields: student_name (informational only), maximum_marks (reference), passing_marks (reference), obtained_marks, is_absent
+# Admission number or roll number is required to identify the student.
+# Student name is informational and not used for matching.
+# Maximum and passing marks are reference values from the examination subject configuration.
+# Obtained marks must be a whole number within 0 to maximum_marks.
+# Absent status: use TRUE, absent, or A to mark a student absent; leave blank for pending.
+# Blank obtained_marks means pending (not zero).
+# Remove these comment lines before importing.
+academic_session,examination,class,section,subject,admission_number,roll_number,student_name,maximum_marks,passing_marks,obtained_marks,is_absent
+2026-2027,December Test,8,A,Mathematics,S-2026-001,101,Ahmed Khan,100,40,85,
+2026-2027,December Test,8,A,Mathematics,S-2026-002,102,Fatima Ali,100,40,,TRUE
+,,,,,,,,,,,,
+,,,,,,,,,,,,

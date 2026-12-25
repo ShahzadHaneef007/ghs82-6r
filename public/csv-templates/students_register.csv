@@ -1,0 +1,15 @@
+# Student Register CSV Template
+# Mandatory fields: admission_number, first_name, last_name, class, section, academic_session
+# Optional fields: roll_number, father_name, date_of_birth, gender, status, form_b, sis_student_id, phone, address, subject_assignments
+# Date format: YYYY-MM-DD
+# Gender values: MALE, FEMALE, OTHER
+# Status values: ACTIVE, ARCHIVED
+# subject_assignments: comma-separated subject names with + (ADD) or - (EXCLUDE) prefix, e.g. +Ethics,-Islamiyat
+# Remove these comment lines before importing.
+admission_number,roll_number,first_name,last_name,father_name,date_of_birth,gender,class,section,academic_session,status,form_b,sis_student_id,phone,address,subject_assignments
+S-2026-001,101,Ahmed,Khan,Abdul Khan,2010-03-15,MALE,8,A,2026-2027,ACTIVE,FB-1001,SIS-001,0300-1234567,"123 Main Street, Sahiwal",+Ethics,-Islamiyat
+S-2026-002,102,Fatima,Ali,Ali Ahmed,2011-07-22,FEMALE,8,A,2026-2027,ACTIVE,FB-1002,SIS-002,0300-9876543,"456 Garden Road, Sahiwal",+Islamiyat
+,,
+,,
+,,
+,,

@@ -1,0 +1,12 @@
+# Examination Subjects Register CSV Template
+# Mandatory fields: examination_title, class, section, subject, maximum_marks, passing_marks
+# Optional fields: id (leave empty for new records; provide UUID to update existing)
+# Only DRAFT examinations may be updated via CSV import.
+# maximum_marks must be greater than 0.
+# passing_marks must be between 0 and maximum_marks.
+# Remove these comment lines before importing.
+examination_title,class,section,subject,maximum_marks,passing_marks,id
+December Test,8,A,Mathematics,100,40,
+December Test,8,A,English,100,40,
+,,,,,,
+,,,,,,
