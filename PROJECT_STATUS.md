@@ -1702,3 +1702,18 @@ pm run build — passes (no prerender errors)
 - `npm run build` - passes (79 pages)
 - Committed `fe8fdfc` and `30fac69`, pushed to main
 - Live testing not performed (no teacher credentials available)
+
+---
+
+### Student Edit/Create UUID Fix (2026-12-25)
+
+**Root cause:** `updateStudent()` and `createStudent()` in `app/(dashboard)/actions/students/crud.ts` accepted `updatedBy`/`createdBy` string parameters but passed empty string `""` from `EditStudentForm.tsx` (line 100) and `add/page.tsx` (line 102). Since `created_by` and `updated_by` are UUID columns (`UUID REFERENCES profiles(id)`), PostgreSQL rejected `invalid input syntax for type uuid: ""`.
+
+**Fix:** Both `createStudent()` and `updateStudent()` now resolve the user ID from `supabase.auth.getUser()` when the passed `createdBy`/`updatedBy` is empty or null, instead of passing `""` to the UUID column.
+
+**Verification:**
+- `npx tsc --noEmit` - passes (0 errors)
+- `npx eslint` - passes (0 errors, 0 warnings)
+- `npm run build` - passes (79 pages)
+- Committed `98c031e`, pushed to main
+- Live testing not performed (no teacher credentials available)
