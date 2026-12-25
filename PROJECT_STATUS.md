@@ -1772,3 +1772,22 @@ pm run build � passes (no prerender errors)
 - `npm run build` — passes (79 pages)
 - Committed `adc0746`, pushed to main
 - Live testing not performed (no admin credentials available)
+
+---
+
+### Show Edit Link for CLOSED Examinations (2026-12-25)
+
+**Root cause:** The Edit link/button was hidden for CLOSED examinations on both the examination list page and the examination view page. The condition only checked for `DRAFT` status, so users couldn't navigate to edit a CLOSED examination even though editing CLOSED examinations was now allowed.
+
+**Fix:** Changed the visibility condition from `exam.status === "DRAFT"` to `exam.status === "DRAFT" || exam.status === "CLOSED"` in:
+- `app\(dashboard)/examinations/page.tsx:249` — Edit link in Actions column of examination list
+- `app\(dashboard)/examinations/[id]/page.tsx:64` — Edit button on examination view page
+
+**Result:** CLOSED examinations now show an "Edit" link/button, allowing users to navigate to the edit form where they can change the name, status, classes, and subjects.
+
+**Verification:**
+- `npx tsc --noEmit` — passes (0 errors)
+- `npx eslint` — passes (0 errors, 0 warnings)
+- `npm run build` — passes (79 pages)
+- Committed `1b754d0`, pushed to main
+- Live testing not performed (no admin credentials available)
