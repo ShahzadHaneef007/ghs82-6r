@@ -1,6 +1,6 @@
 "use client";
 
-import { useSearchParams, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
@@ -173,7 +173,6 @@ function ResultCard({
 }
 
 export default function PublicResultsPage() {
-  const searchParams = useSearchParams();
   const router = useRouter();
   const [schoolName, setSchoolName] = useState<string>("Govt. High School 82/6-R Sahiwal");
   const [sessions, setSessions] = useState<PublicSession[]>([]);
@@ -191,11 +190,15 @@ export default function PublicResultsPage() {
   const [selectedClass, setSelectedClass] = useState<string | null>(null);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
 
-  const urlSession = searchParams.get("session") || undefined;
-  const urlExam = searchParams.get("examination") || undefined;
-  const urlClass = searchParams.get("class") || undefined;
-  const urlSection = searchParams.get("section") || undefined;
-  const urlStudent = searchParams.get("student") || undefined;
+  const urlParams = useMemo(
+    () => new URLSearchParams(typeof window !== "undefined" ? window.location.search : ""),
+    [],
+  );
+  const urlSession = urlParams.get("session") || undefined;
+  const urlExam = urlParams.get("examination") || undefined;
+  const urlClass = urlParams.get("class") || undefined;
+  const urlSection = urlParams.get("section") || undefined;
+  const urlStudent = urlParams.get("student") || undefined;
 
   const allFiltersSelected = Boolean(selectedSession && selectedExam && selectedClass && selectedSection);
 
