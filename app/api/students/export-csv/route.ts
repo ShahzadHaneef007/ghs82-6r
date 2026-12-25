@@ -37,11 +37,11 @@ export async function GET(): Promise<NextResponse> {
       .from("students")
       .select(
         `
-        admission_number, roll_number, first_name, last_name, father_name,
+        id, admission_number, roll_number, first_name, last_name, father_name,
         date_of_birth, gender, form_b, sis_student_id, phone, address, status,
         classes!students_class_id_fkey (name),
         sections!students_section_id_fkey (name),
-        academic_sessions!students_academic_session_id_fkey (name)
+        academic_sessions!students_academic_session_id_fkey (name, id)
       `,
       )
       .eq("status", "ACTIVE")
@@ -49,6 +49,37 @@ export async function GET(): Promise<NextResponse> {
 
     if (error) {
       return NextResponse.json({ error: error.message }, { status: 500 });
+    }
+
+    // Fetch student subject assignments for all students
+    const studentIds = ((data || []) as Array<Record<string, unknown>>).map((r) => String(r.id));
+    const sessionIds = Array.from(
+      new Set(
+        ((data || []) as Array<Record<string, unknown>>).map((r) => {
+          const sess = Array.isArray(r.academic_sessions) ? r.academic_sessions[0] : r.academic_sessions;
+          return String((sess as { id?: string })?.id ?? "");
+        }).filter(Boolean),
+      ),
+    );
+
+    const assignmentsByStudent = new Map<string, string[]>();
+    if (studentIds.length > 0 && sessionIds.length > 0) {
+      const { data: assignments } = await supabase
+        .from("student_subject_assignments")
+        .select("student_id, assignment_type, subjects!student_subject_assignments_subject_id_fkey (name)")
+        .in("student_id", studentIds)
+        .in("academic_session_id", sessionIds)
+        .eq("is_active", true);
+
+      for (const a of (assignments || []) as Array<Record<string, unknown>>) {
+        const sid = String(a.student_id);
+        const subjectName = (a.subjects as { name?: string })?.name || "";
+        const prefix = a.assignment_type === "EXCLUDE" ? "-" : "+";
+        if (!assignmentsByStudent.has(sid)) {
+          assignmentsByStudent.set(sid, []);
+        }
+        assignmentsByStudent.get(sid)!.push(`${prefix}${subjectName}`);
+      }
     }
 
     const headers = [
@@ -75,6 +106,7 @@ export async function GET(): Promise<NextResponse> {
       const classes = Array.isArray(row.classes) ? row.classes[0] : row.classes;
       const sections = Array.isArray(row.sections) ? row.sections[0] : row.sections;
       const sessions = Array.isArray(row.academic_sessions) ? row.academic_sessions[0] : row.academic_sessions;
+      const subjectAssignments = assignmentsByStudent.get(String(row.id)) || [];
       const values = [
         String(row.admission_number ?? ""),
         String(row.roll_number ?? ""),
@@ -91,7 +123,7 @@ export async function GET(): Promise<NextResponse> {
         String(row.sis_student_id ?? ""),
         String(row.phone ?? ""),
         String(row.address ?? ""),
-        "",
+        subjectAssignments.join(","),
       ];
       rows.push(values.map(csvEscape).join(","));
     }
