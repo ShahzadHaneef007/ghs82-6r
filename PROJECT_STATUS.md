@@ -1753,3 +1753,22 @@ pm run build � passes (no prerender errors)
 - `npm run build` — passes (79 pages)
 - Committed `f15db60`, pushed to main
 - Live testing not performed (no admin credentials available)
+
+---
+
+### Allow Editing CLOSED Examinations (2026-12-25)
+
+**Root cause:** The examination edit page blocked editing for any examination with status other than DRAFT (`isDraft = examination.status === "DRAFT"`). CLOSED examinations could not be edited at all, preventing users from reopening an accidentally closed examination.
+
+**Fix:** Changed `isDraft` to `canEdit` which is `true` for both DRAFT and CLOSED statuses:
+- `app\(dashboard)/examinations/[id]/edit/page.tsx` - `canEdit = examination.status === "DRAFT" || examination.status === "CLOSED"`
+- `app\(dashboard)/examinations/[id]/edit/ExaminationEditForm.tsx` - prop renamed `isDraft` → `canEdit`, all `isDraft` references replaced, error message updated to "Only draft or closed examinations can be edited."
+
+**Effect:** CLOSED examinations can now be edited — users can change status back to DRAFT or PUBLISHED, modify classes/subjects, etc.
+
+**Verification:**
+- `npx tsc --noEmit` — passes (0 errors)
+- `npx eslint` — passes (0 errors, 0 warnings)
+- `npm run build` — passes (79 pages)
+- Committed `adc0746`, pushed to main
+- Live testing not performed (no admin credentials available)
