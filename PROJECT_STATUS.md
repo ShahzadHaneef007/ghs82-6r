@@ -1685,3 +1685,20 @@ pm run build — passes (no prerender errors)
 - Migration `038` applied to remote Supabase DB
 - Committed `874f813`, pushed to main
 - Live ADMIN/TEACHER account testing not performed (no credentials available)
+
+---
+
+### Marks CSV Import ON CONFLICT Fix (2026-12-25)
+
+**Root cause:** `.upsert(chunk, { onConflict: "examination_subject_id,student_id" })` throws `ON CONFLICT DO UPDATE command cannot affect row a second time` when the same `(examination_subject_id, student_id)` pair appears multiple times in the upsert values.
+
+**Fix:** Added deduplication by `(examination_subject_id, student_id)` in both upsert paths:
+- `app/api/marks/import/route.ts` (commit `fe8fdfc`) - dedupes `validMarks` before the chunked upsert loop; returns `duplicateMarks` count in response
+- `app/(dashboard)/actions/marks/crud.ts` `batchSaveMarks()` (commit `30fac69`) - dedupes `marks` array before upsert
+
+**Verification:**
+- `npx tsc --noEmit` - passes (0 errors)
+- `npx eslint` - passes (0 errors, 0 warnings)
+- `npm run build` - passes (79 pages)
+- Committed `fe8fdfc` and `30fac69`, pushed to main
+- Live testing not performed (no teacher credentials available)
