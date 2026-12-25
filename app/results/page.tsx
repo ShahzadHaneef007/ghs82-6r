@@ -1,7 +1,7 @@
 "use client";
 
 import { useSearchParams, useRouter } from "next/navigation";
-import { useState, useEffect, useCallback } from "react";
+import { useState, useEffect, useCallback, useMemo } from "react";
 import Link from "next/link";
 import {
   Card,
@@ -184,6 +184,7 @@ export default function PublicResultsPage() {
   const [selectedStudent, setSelectedStudent] = useState<PublicStudentResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [copyMessage, setCopyMessage] = useState<string | null>(null);
 
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
@@ -195,6 +196,30 @@ export default function PublicResultsPage() {
   const urlClass = searchParams.get("class") || undefined;
   const urlSection = searchParams.get("section") || undefined;
   const urlStudent = searchParams.get("student") || undefined;
+
+  const allFiltersSelected = Boolean(selectedSession && selectedExam && selectedClass && selectedSection);
+
+  const currentResultsLink = useMemo(() => {
+    if (!allFiltersSelected) return null;
+    const params = new URLSearchParams();
+    if (selectedSession) params.set("session", selectedSession);
+    if (selectedExam) params.set("examination", selectedExam);
+    if (selectedClass) params.set("class", selectedClass);
+    if (selectedSection) params.set("section", selectedSection);
+    return `${window.location.origin}/results?${params.toString()}`;
+  }, [allFiltersSelected, selectedSession, selectedExam, selectedClass, selectedSection]);
+
+  const copyResultsLink = async () => {
+    if (!currentResultsLink) return;
+    try {
+      await navigator.clipboard.writeText(currentResultsLink);
+      setCopyMessage("Link copied to clipboard.");
+      setTimeout(() => setCopyMessage(null), 3000);
+    } catch {
+      setCopyMessage("Failed to copy link.");
+      setTimeout(() => setCopyMessage(null), 3000);
+    }
+  };
 
   const loadExaminations = useCallback(async (sessionId: string) => {
     try {
@@ -326,7 +351,11 @@ export default function PublicResultsPage() {
           if (error) setError(error);
           if (school) setSchoolName(school.name || "Govt. High School 82/6-R Sahiwal");
           setSessions(sessions || []);
-          if (urlSession) setSelectedSession(urlSession);
+          if (urlSession) {
+            const sessionExists = (sessions || []).some((s) => s.id === urlSession);
+            if (sessionExists) setSelectedSession(urlSession);
+            else setError("Invalid session link.");
+          }
         }
       } catch {
         if (!ignore) setError("Failed to load sessions.");
@@ -338,46 +367,64 @@ export default function PublicResultsPage() {
 
   useEffect(() => {
     if (!selectedSession) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadExaminations(selectedSession);
   }, [selectedSession, loadExaminations]);
 
   useEffect(() => {
     if (!urlExam || examinations.length === 0 || selectedExam) return;
     const exam = examinations.find((e) => e.id === urlExam);
-    if (exam) setSelectedExam(urlExam);
+    if (exam) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedExam(urlExam);
+    } else if (examinations.length > 0) {
+      setError("Invalid examination link.");
+    }
   }, [urlExam, examinations, selectedExam]);
 
   useEffect(() => {
     if (!selectedExam) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadClasses(selectedExam);
   }, [selectedExam, loadClasses]);
 
   useEffect(() => {
     if (!urlClass || classes.length === 0 || selectedClass) return;
     const cls = classes.find((c) => c.id === urlClass);
-    if (cls) setSelectedClass(urlClass);
+    if (cls) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedClass(urlClass);
+    }
   }, [urlClass, classes, selectedClass]);
 
   useEffect(() => {
     if (!selectedClass || !selectedExam) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadSections(selectedExam, selectedClass);
   }, [selectedClass, selectedExam, loadSections]);
 
   useEffect(() => {
     if (!urlSection || sections.length === 0 || selectedSection) return;
     const sec = sections.find((s) => s.id === urlSection);
-    if (sec) setSelectedSection(urlSection);
+    if (sec) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedSection(urlSection);
+    }
   }, [urlSection, sections, selectedSection]);
 
   useEffect(() => {
     if (!selectedSection || !selectedExam || !selectedClass) return;
+    // eslint-disable-next-line react-hooks/set-state-in-effect
     loadStudents(selectedExam, selectedClass, selectedSection);
   }, [selectedSection, selectedExam, selectedClass, loadStudents]);
 
   useEffect(() => {
     if (!urlStudent || students.length === 0 || selectedStudent) return;
     const st = students.find((s) => s.id === urlStudent);
-    if (st) setSelectedStudent(st);
+    if (st) {
+      // eslint-disable-next-line react-hooks/set-state-in-effect
+      setSelectedStudent(st);
+    }
   }, [urlStudent, students, selectedStudent]);
 
   if (loading && !selectedStudent) {
@@ -511,6 +558,29 @@ export default function PublicResultsPage() {
                       </option>
                     ))}
                   </select>
+                </div>
+              )}
+
+              {allFiltersSelected && (
+                <div className="space-y-3">
+                  <div className="flex items-center justify-between p-3 rounded-md bg-blue-50 border border-blue-200 dark:bg-blue-900/30 dark:border-blue-500/40">
+                    <span className="text-sm text-blue-700 dark:text-blue-300 font-medium">
+                      Shareable Results Link
+                    </span>
+                    <Button
+                      onClick={copyResultsLink}
+                      size="sm"
+                      variant="outline"
+                      className="text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500 hover:bg-blue-100 dark:hover:bg-blue-800/50"
+                    >
+                      Copy Link
+                    </Button>
+                  </div>
+                  {copyMessage && (
+                    <div className="text-xs text-green-600 dark:text-green-400">
+                      {copyMessage}
+                    </div>
+                  )}
                 </div>
               )}
 
