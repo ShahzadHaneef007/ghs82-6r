@@ -41,6 +41,15 @@ export default function ExaminationCsvActions({
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const [preview, setPreview] = useState<{
+    rows: Array<{ class_name: string; section_name: string; subject_name: string; maximum_marks: number; passing_marks: number; id?: string }>;
+    errors: Array<{ row: number; message: string }>;
+    totalRows: number;
+    validRows: number;
+    invalidRows: number;
+  } | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+
   const exportHref = `/api/examinations/${examinationId}/subjects/export${
     exportMode === "template" ? "?template=1" : ""
   }`;
@@ -49,6 +58,60 @@ export default function ExaminationCsvActions({
     setFile(null);
     setResult(null);
     setError(null);
+    setPreview(null);
+  }
+
+  async function handlePreview() {
+    if (!file || previewBusy) return;
+    setPreviewBusy(true);
+    setError(null);
+    setPreview(null);
+    setResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch(
+        `/api/examinations/${examinationId}/subjects/import/preview`,
+        { method: "POST", body: formData },
+      );
+      const data = (await response.json().catch(() => null)) as
+        | {
+            success: boolean;
+            rows?: Array<{ class_name: string; section_name: string; subject_name: string; maximum_marks: number; passing_marks: number; id?: string }>;
+            errors?: Array<{ row: number; message: string }>;
+            totalRows?: number;
+            validRows?: number;
+            invalidRows?: number;
+            error?: string;
+          }
+        | null;
+
+      if (!response.ok || !data?.success) {
+        setError(data?.error || `Preview failed (${response.status}).`);
+        if (data?.errors && data.errors.length > 0) {
+          setError(
+            `${data.error}\n${data.errors
+              .slice(0, 10)
+              .map((item) => `Row ${item.row}: ${item.message}`)
+              .join("\n")}`,
+          );
+        }
+        return;
+      }
+
+      setPreview({
+        rows: data.rows || [],
+        errors: data.errors || [],
+        totalRows: data.totalRows || 0,
+        validRows: data.validRows || 0,
+        invalidRows: data.invalidRows || 0,
+      });
+    } catch {
+      setError("Failed to preview the CSV file.");
+    } finally {
+      setPreviewBusy(false);
+    }
   }
 
   async function handleImport() {
@@ -138,20 +201,78 @@ export default function ExaminationCsvActions({
                     setFile(event.target.files?.[0] || null);
                     setResult(null);
                     setError(null);
+                    setPreview(null);
                   }}
                 />
               </div>
-              <Button onClick={handleImport} disabled={!file || busy}>
+              <Button
+                variant="outline"
+                onClick={handlePreview}
+                disabled={!file || previewBusy || busy}
+              >
+                {previewBusy ? "Previewing..." : "Preview"}
+              </Button>
+              <Button
+                onClick={handleImport}
+                disabled={!file || busy || !preview}
+              >
                 {busy ? "Importing..." : "Import"}
               </Button>
               <Button
                 variant="outline"
                 onClick={handleReset}
-                disabled={busy || (!file && !result && !error)}
+                disabled={busy || (!file && !result && !error && !preview)}
               >
                 Reset
               </Button>
             </>
+          )}
+
+          {preview && (
+            <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+              <p className="font-medium mb-1">
+                Preview: {preview.validRows} valid row(s), {preview.invalidRows} invalid row(s) out of {preview.totalRows} total.
+              </p>
+              {preview.errors.length > 0 && (
+                <div className="whitespace-pre-wrap text-destructive mb-2">
+                  {preview.errors
+                    .slice(0, 10)
+                    .map((item) => `Row ${item.row}: ${item.message}`)
+                    .join("\n")}
+                </div>
+              )}
+              {preview.rows.length > 0 && (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-xs border border-gray-200">
+                    <thead>
+                      <tr className="bg-gray-100">
+                        <th className="border px-2 py-1 text-left">Class</th>
+                        <th className="border px-2 py-1 text-left">Section</th>
+                        <th className="border px-2 py-1 text-left">Subject</th>
+                        <th className="border px-2 py-1 text-center">Max</th>
+                        <th className="border px-2 py-1 text-center">Pass</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {preview.rows.slice(0, 20).map((row, idx) => (
+                        <tr key={idx}>
+                          <td className="border px-2 py-1">{row.class_name}</td>
+                          <td className="border px-2 py-1">{row.section_name}</td>
+                          <td className="border px-2 py-1">{row.subject_name}</td>
+                          <td className="border px-2 py-1 text-center">{row.maximum_marks}</td>
+                          <td className="border px-2 py-1 text-center">{row.passing_marks}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                  {preview.rows.length > 20 && (
+                    <p className="text-xs text-muted-foreground mt-1">
+                      Showing first 20 of {preview.rows.length} rows.
+                    </p>
+                  )}
+                </div>
+              )}
+            </div>
           )}
 
           <label className="flex items-center gap-2 text-sm">

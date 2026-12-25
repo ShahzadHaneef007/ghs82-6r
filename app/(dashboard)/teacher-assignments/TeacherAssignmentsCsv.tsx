@@ -42,6 +42,15 @@ export default function TeacherAssignmentsCsv() {
   const [selectedClass, setSelectedClass] = useState<string>("");
   const [selectedSection, setSelectedSection] = useState<string>("");
 
+  const [preview, setPreview] = useState<{
+    rows: Array<{ teacher: string; class: string; section: string; subject: string; academic_session: string }>;
+    errors: Array<{ row: number; message: string }>;
+    totalRows: number;
+    validRows: number;
+    invalidRows: number;
+  } | null>(null);
+  const [previewBusy, setPreviewBusy] = useState(false);
+
   useEffect(() => {
     const supabase = createClient();
     if (!supabase) return;
@@ -72,6 +81,60 @@ export default function TeacherAssignmentsCsv() {
     setFile(null);
     setResult(null);
     setError(null);
+    setPreview(null);
+  }
+
+  async function handlePreview() {
+    if (!file || previewBusy) return;
+    setPreviewBusy(true);
+    setError(null);
+    setPreview(null);
+    setResult(null);
+
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const response = await fetch("/api/teacher-assignments/import/preview", {
+        method: "POST",
+        body: formData,
+      });
+      const data = (await response.json().catch(() => null)) as
+        | {
+            success: boolean;
+            rows?: Array<{ teacher: string; class: string; section: string; subject: string; academic_session: string }>;
+            errors?: Array<{ row: number; message: string }>;
+            totalRows?: number;
+            validRows?: number;
+            invalidRows?: number;
+            error?: string;
+          }
+        | null;
+
+      if (!response.ok || !data?.success) {
+        setError(data?.error || `Preview failed (${response.status}).`);
+        if (data?.errors && data.errors.length > 0) {
+          setError(
+            `${data.error}\n${data.errors
+              .slice(0, 10)
+              .map((item) => `Row ${item.row}: ${item.message}`)
+              .join("\n")}`,
+          );
+        }
+        return;
+      }
+
+      setPreview({
+        rows: data.rows || [],
+        errors: data.errors || [],
+        totalRows: data.totalRows || 0,
+        validRows: data.validRows || 0,
+        invalidRows: data.invalidRows || 0,
+      });
+    } catch {
+      setError("Failed to preview the CSV file.");
+    } finally {
+      setPreviewBusy(false);
+    }
   }
 
   async function handleImport() {
@@ -174,20 +237,78 @@ export default function TeacherAssignmentsCsv() {
                 setFile(event.target.files?.[0] || null);
                 setResult(null);
                 setError(null);
+                setPreview(null);
               }}
             />
           </div>
-          <Button onClick={handleImport} disabled={!file || busy}>
+          <Button
+            variant="outline"
+            onClick={handlePreview}
+            disabled={!file || previewBusy || busy}
+          >
+            {previewBusy ? "Previewing..." : "Preview"}
+          </Button>
+          <Button
+            onClick={handleImport}
+            disabled={!file || busy || !preview}
+          >
             {busy ? "Importing..." : "Import"}
           </Button>
           <Button
             variant="outline"
             onClick={handleReset}
-            disabled={busy || (!file && !result && !error)}
+            disabled={busy || (!file && !result && !error && !preview)}
           >
             Reset
           </Button>
         </div>
+
+        {preview && (
+          <div className="rounded-md border border-blue-200 bg-blue-50 p-3 text-sm text-blue-900">
+            <p className="font-medium mb-1">
+              Preview: {preview.validRows} valid row(s), {preview.invalidRows} invalid row(s) out of {preview.totalRows} total.
+            </p>
+            {preview.errors.length > 0 && (
+              <div className="whitespace-pre-wrap text-destructive mb-2">
+                {preview.errors
+                  .slice(0, 10)
+                  .map((item) => `Row ${item.row}: ${item.message}`)
+                  .join("\n")}
+              </div>
+            )}
+            {preview.rows.length > 0 && (
+              <div className="overflow-x-auto">
+                <table className="w-full text-xs border border-gray-200">
+                  <thead>
+                    <tr className="bg-gray-100">
+                      <th className="border px-2 py-1 text-left">Teacher</th>
+                      <th className="border px-2 py-1 text-left">Class</th>
+                      <th className="border px-2 py-1 text-left">Section</th>
+                      <th className="border px-2 py-1 text-left">Subject</th>
+                      <th className="border px-2 py-1 text-left">Session</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {preview.rows.slice(0, 20).map((row, idx) => (
+                      <tr key={idx}>
+                        <td className="border px-2 py-1">{row.teacher}</td>
+                        <td className="border px-2 py-1">{row.class}</td>
+                        <td className="border px-2 py-1">{row.section}</td>
+                        <td className="border px-2 py-1">{row.subject || "(attendance)"}</td>
+                        <td className="border px-2 py-1">{row.academic_session}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                {preview.rows.length > 20 && (
+                  <p className="text-xs text-muted-foreground mt-1">
+                    Showing first 20 of {preview.rows.length} rows.
+                  </p>
+                )}
+              </div>
+            )}
+          </div>
+        )}
 
         <label className="flex items-center gap-2 text-sm">
           <input
