@@ -195,6 +195,19 @@ export async function createStudent(
     return { success: false, error: "Supabase is not configured." };
   }
 
+  // Resolve createdBy from the authenticated session when empty (UUID column)
+  let resolvedCreatedBy = createdBy;
+  if (!resolvedCreatedBy || resolvedCreatedBy === "") {
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return { success: false, error: "Authentication required." };
+    }
+    resolvedCreatedBy = user.id;
+  }
+
   if (!input.class_id || !input.section_id) {
     return { success: false, error: "class_id and section_id are required." };
   }
@@ -216,8 +229,8 @@ export async function createStudent(
       section_id: input.section_id || null,
       academic_session_id: input.academic_session_id || null,
       status: "ACTIVE",
-      created_by: createdBy,
-      updated_by: createdBy,
+      created_by: resolvedCreatedBy,
+      updated_by: resolvedCreatedBy,
     })
     .select("id")
     .single();
@@ -257,9 +270,22 @@ export async function updateStudent(
     return { success: false, error: "Supabase is not configured." };
   }
 
+  // Resolve updatedBy from the authenticated session when empty (UUID column)
+  let resolvedUpdatedBy = updatedBy;
+  if (!resolvedUpdatedBy || resolvedUpdatedBy === "") {
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
+    if (authError || !user) {
+      return { success: false, error: "Authentication required." };
+    }
+    resolvedUpdatedBy = user.id;
+  }
+
   const updateData: Record<string, unknown> = {
     updated_at: new Date().toISOString(),
-    updated_by: updatedBy,
+    updated_by: resolvedUpdatedBy,
   };
 
   if (input.admission_number !== undefined) updateData.admission_number = input.admission_number;
