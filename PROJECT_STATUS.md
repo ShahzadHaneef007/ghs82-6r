@@ -1602,3 +1602,40 @@ px eslint app/results/page.tsx — passes (0 errors, 0 warnings)
 - 
 pm run build — passes (no prerender errors)
 - Pushed commit c1f7965 to main; Vercel redeploying.
+
+---
+
+## Public Results URL Separation (completed 2026-12-25)
+
+### Files changed
+- pp/results/page.tsx — Removed automatic URL param reading logic; restored pure manual filter selection; added "Copy Student Share Link" button that generates direct dynamic-route URLs.
+- pp/results/[sessionId]/[examinationId]/[classId]/[sectionId]/page.tsx — NEW dynamic route page for shareable direct result links (no filters, auto-loads results).
+
+### /results page (preserved)
+- Manual filter selection: Session ? Examination ? Class ? Section ? Student
+- No automatic URL filter selection
+- Copy Student Share Link button appears when all 4 filters selected; copies /results/{sessionId}/{examinationId}/{classId}/{sectionId} to clipboard
+- Validation: only generates link when all 4 selections present
+- Build: passes; Lint: 0 errors; Typecheck: 0 errors
+
+### New direct results page /results/[sessionId]/[examinationId]/[classId]/[sectionId]
+- Reads 4 IDs from dynamic route segments via useParams
+- Validates session ? exam ? class ? section chain exists and is published
+- No filter dropdowns, no search/view button, no manual selection required
+- Displays session, examination, class, section info
+- Shows published student results directly with result cards
+- Loading, invalid-link, not-found, unpublished states handled
+- Mobile responsive layout
+- Only published results displayed; RLS preserved; service client used for reads (no keys exposed)
+
+### Tests performed
+- 
+px tsc --noEmit — passes (0 errors)
+- 
+px eslint on both pages — passes (0 errors)
+- 
+pm run build — passes (no prerender errors)
+- Pushed commit 35fb7d7 to main; Vercel redeploying.
+
+### Remaining limitations
+- Live Vercel testing pending redeploy
