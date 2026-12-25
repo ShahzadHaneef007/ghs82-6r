@@ -52,6 +52,12 @@ export function ClientSidebar({ isAdmin }: { isAdmin: boolean }) {
           ],
         },
         {
+          label: "Data Management",
+          items: [
+            { name: "CSV Data Management", href: "/csv-management", icon: "FileText" },
+          ],
+        },
+        {
           label: "Account",
           items: [
             { name: "My Profile", href: "/profile", icon: "User" },
