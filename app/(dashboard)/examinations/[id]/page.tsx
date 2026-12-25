@@ -61,7 +61,7 @@ export default async function ExaminationViewPage({
           <Link href="/examinations">
             <Button variant="outline">Back to List</Button>
           </Link>
-          {isAdmin && examination.status === "DRAFT" && (
+          {isAdmin && (examination.status === "DRAFT" || examination.status === "CLOSED") && (
             <Link href={`/examinations/${examination.id}/edit`}>
               <Button>Edit</Button>
             </Link>

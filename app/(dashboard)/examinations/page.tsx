@@ -246,7 +246,7 @@ export default async function ExaminationsPage({
                         >
                           View
                         </Link>
-                        {exam.status === "DRAFT" && isAdmin && (
+                        {isAdmin && (exam.status === "DRAFT" || exam.status === "CLOSED") && (
                           <>
                             {" | "}
                             <Link
