@@ -526,25 +526,27 @@ export interface SchoolSettingsInput {
   report_footer: string;
 }
 
+export type AnnouncementCategory = "Results" | "Notice" | "General";
+
 export interface Announcement {
   id: string;
   title: string;
-  excerpt: string | null;
-  content: string | null;
-  date: string;
-  type: "admission" | "event" | "meeting" | "holiday" | "other";
-  is_published: boolean;
+  message: string | null;
+  category: AnnouncementCategory;
+  target_url: string | null;
+  is_active: boolean;
+  display_order: number;
   created_at: string;
   updated_at: string;
 }
 
 export interface AnnouncementInput {
   title: string;
-  excerpt: string;
-  content: string;
-  date: string;
-  type: Announcement["type"];
-  is_published: boolean;
+  message: string;
+  category: AnnouncementCategory;
+  target_url: string;
+  is_active: boolean;
+  display_order: number;
 }
 
 export interface StudentReportCardData {

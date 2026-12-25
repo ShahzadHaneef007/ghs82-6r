@@ -150,21 +150,20 @@ export async function updateSchoolSettings(
 }
 
 const ANNOUNCEMENT_COLUMNS =
-  "id, title, excerpt, content, date, type, is_published, created_at, updated_at";
+  "id, title, message, category, target_url, is_active, display_order, created_at, updated_at";
 
 function normalizeAnnouncement(row: Record<string, unknown>): Announcement {
   return {
     id: String(row.id ?? ""),
     title: typeof row.title === "string" ? row.title : "",
-    excerpt: typeof row.excerpt === "string" && row.excerpt.trim() !== "" ? row.excerpt : null,
-    content: typeof row.content === "string" && row.content.trim() !== "" ? row.content : null,
-    date: typeof row.date === "string" ? row.date.slice(0, 10) : new Date().toISOString().slice(0, 10),
-    type:
-      row.type === "admission" || row.type === "event" || row.type === "meeting" ||
-      row.type === "holiday" || row.type === "other"
-        ? row.type
-        : "other",
-    is_published: row.is_published === true,
+    message: typeof row.message === "string" && row.message.trim() !== "" ? row.message : null,
+    category:
+      row.category === "Results" || row.category === "Notice" || row.category === "General"
+        ? row.category
+        : "General",
+    target_url: typeof row.target_url === "string" && row.target_url.trim() !== "" ? row.target_url : null,
+    is_active: row.is_active === true,
+    display_order: typeof row.display_order === "number" ? row.display_order : 0,
     created_at: typeof row.created_at === "string" ? row.created_at : "",
     updated_at: typeof row.updated_at === "string" ? row.updated_at : "",
   };
@@ -183,6 +182,7 @@ export async function getAnnouncements(): Promise<{
   const { data, error } = await supabase
     .from("announcements")
     .select(ANNOUNCEMENT_COLUMNS)
+    .order("display_order", { ascending: true })
     .order("date", { ascending: false })
     .order("created_at", { ascending: false });
 
@@ -190,7 +190,7 @@ export async function getAnnouncements(): Promise<{
   return { data: (data ?? []).map((row) => normalizeAnnouncement(row as Record<string, unknown>)), error: null };
 }
 
-export async function getPublishedAnnouncements(): Promise<{
+export async function getActiveAnnouncements(): Promise<{
   data: Announcement[];
   error: string | null;
 }> {
@@ -200,12 +200,25 @@ export async function getPublishedAnnouncements(): Promise<{
   const { data, error } = await supabase
     .from("announcements")
     .select(ANNOUNCEMENT_COLUMNS)
-    .eq("is_published", true)
+    .eq("is_active", true)
+    .order("display_order", { ascending: true })
     .order("date", { ascending: false })
     .limit(20);
 
   if (error) return { data: [], error: error.message };
   return { data: (data ?? []).map((row) => normalizeAnnouncement(row as Record<string, unknown>)), error: null };
+}
+
+function isValidTargetUrl(url: string): boolean {
+  if (!url) return true;
+  const trimmed = url.trim();
+  if (trimmed.startsWith("/")) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "https:";
+  } catch {
+    return false;
+  }
 }
 
 export async function createAnnouncement(
@@ -220,23 +233,26 @@ export async function createAnnouncement(
   const title = (input.title ?? "").trim().slice(0, 200);
   if (!title) return { success: false, error: "Announcement title is required.", data: null };
 
-  const date = (input.date ?? "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return { success: false, error: "Invalid announcement date.", data: null };
-  }
+  const message = (input.message ?? "").trim().slice(0, 2000) || null;
 
-  const excerpt = (input.excerpt ?? "").trim().slice(0, 500) || null;
-  const content = (input.content ?? "").trim().slice(0, 10000) || null;
+  const category = input.category === "Results" || input.category === "Notice" || input.category === "General"
+    ? input.category
+    : "General";
+
+  const targetUrl = (input.target_url ?? "").trim();
+  if (targetUrl && !isValidTargetUrl(targetUrl)) {
+    return { success: false, error: "Destination URL must be a relative path starting with / or an https:// link.", data: null };
+  }
 
   const { data, error } = await supabase
     .from("announcements")
     .insert({
       title,
-      excerpt,
-      content,
-      date,
-      type: input.type ?? "other",
-      is_published: input.is_published ?? true,
+      message,
+      category,
+      target_url: targetUrl || null,
+      is_active: input.is_active ?? true,
+      display_order: typeof input.display_order === "number" ? input.display_order : 0,
       created_by: adminId,
     })
     .select(ANNOUNCEMENT_COLUMNS)
@@ -264,23 +280,26 @@ export async function updateAnnouncement(
   const title = (input.title ?? "").trim().slice(0, 200);
   if (!title) return { success: false, error: "Announcement title is required.", data: null };
 
-  const date = (input.date ?? "").slice(0, 10);
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) {
-    return { success: false, error: "Invalid announcement date.", data: null };
-  }
+  const message = (input.message ?? "").trim().slice(0, 2000) || null;
 
-  const excerpt = (input.excerpt ?? "").trim().slice(0, 500) || null;
-  const content = (input.content ?? "").trim().slice(0, 10000) || null;
+  const category = input.category === "Results" || input.category === "Notice" || input.category === "General"
+    ? input.category
+    : "General";
+
+  const targetUrl = (input.target_url ?? "").trim();
+  if (targetUrl && !isValidTargetUrl(targetUrl)) {
+    return { success: false, error: "Destination URL must be a relative path starting with / or an https:// link.", data: null };
+  }
 
   const { data, error } = await supabase
     .from("announcements")
     .update({
       title,
-      excerpt,
-      content,
-      date,
-      type: input.type ?? "other",
-      is_published: input.is_published ?? true,
+      message,
+      category,
+      target_url: targetUrl || null,
+      is_active: input.is_active ?? true,
+      display_order: typeof input.display_order === "number" ? input.display_order : 0,
       updated_at: new Date().toISOString(),
       updated_by: adminId,
     })

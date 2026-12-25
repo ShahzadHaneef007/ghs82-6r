@@ -13,29 +13,17 @@ import {
 } from "@/app/(dashboard)/actions/settings/crud";
 import type { Announcement, AnnouncementInput } from "@/types/index";
 
-const ANNOUNCEMENT_TYPES: Announcement["type"][] = [
-  "admission",
-  "event",
-  "meeting",
-  "holiday",
-  "other",
+const ANNOUNCEMENT_CATEGORIES: Announcement["category"][] = [
+  "Results",
+  "Notice",
+  "General",
 ];
 
-const TYPE_LABELS: Record<Announcement["type"], string> = {
-  admission: "Admission",
-  event: "Event",
-  meeting: "Meeting",
-  holiday: "Holiday",
-  other: "Other",
+const CATEGORY_LABELS: Record<Announcement["category"], string> = {
+  Results: "Results",
+  Notice: "Notice",
+  General: "General",
 };
-
-function formatDate(dateStr: string): string {
-  return new Date(dateStr + "T00:00:00").toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
 
 export function AnnouncementsManager({
   initialAnnouncements,
@@ -46,11 +34,11 @@ export function AnnouncementsManager({
     useState<Announcement[]>(initialAnnouncements);
   const [form, setForm] = useState<AnnouncementInput>({
     title: "",
-    excerpt: "",
-    content: "",
-    date: new Date().toISOString().slice(0, 10),
-    type: "other",
-    is_published: true,
+    message: "",
+    category: "General",
+    target_url: "",
+    is_active: true,
+    display_order: 0,
   });
   const [editingId, setEditingId] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -71,11 +59,11 @@ export function AnnouncementsManager({
     setEditingId(null);
     setForm({
       title: "",
-      excerpt: "",
-      content: "",
-      date: new Date().toISOString().slice(0, 10),
-      type: "other",
-      is_published: true,
+      message: "",
+      category: "General",
+      target_url: "",
+      is_active: true,
+      display_order: 0,
     });
   };
 
@@ -87,11 +75,11 @@ export function AnnouncementsManager({
 
     const payload: AnnouncementInput = {
       title: form.title.trim(),
-      excerpt: form.excerpt.trim(),
-      content: form.content.trim(),
-      date: form.date,
-      type: form.type,
-      is_published: form.is_published,
+      message: form.message.trim(),
+      category: form.category,
+      target_url: form.target_url.trim(),
+      is_active: form.is_active,
+      display_order: form.display_order,
     };
 
     const result = editingId
@@ -112,11 +100,11 @@ export function AnnouncementsManager({
     setEditingId(a.id);
     setForm({
       title: a.title,
-      excerpt: a.excerpt ?? "",
-      content: a.content ?? "",
-      date: a.date,
-      type: a.type,
-      is_published: a.is_published,
+      message: a.message ?? "",
+      category: a.category,
+      target_url: a.target_url ?? "",
+      is_active: a.is_active,
+      display_order: a.display_order,
     });
     setError("");
     setSuccess("");
@@ -138,16 +126,16 @@ export function AnnouncementsManager({
     await refresh();
   };
 
-  const togglePublish = async (a: Announcement) => {
+  const toggleActive = async (a: Announcement) => {
     setSaving(true);
     setError("");
     const result = await updateAnnouncement(a.id, {
       title: a.title,
-      excerpt: a.excerpt ?? "",
-      content: a.content ?? "",
-      date: a.date,
-      type: a.type,
-      is_published: !a.is_published,
+      message: a.message ?? "",
+      category: a.category,
+      target_url: a.target_url ?? "",
+      is_active: !a.is_active,
+      display_order: a.display_order,
     });
     setSaving(false);
     if (!result.success) {
@@ -160,12 +148,12 @@ export function AnnouncementsManager({
   return (
     <section className="space-y-6">
       <div>
-        <h2 className="text-xl font-bold">Announcements</h2>
+        <h2 className="text-xl font-bold">Homepage Announcements</h2>
         <p className="text-sm text-muted-foreground mt-1">
-          Manage announcements shown on the public homepage. Choose a date and type
-          (Admission, Event, Meeting, Holiday or Other), add a short excerpt and
-          an optional full body, then save. Unpublished announcements stay
-          hidden from the public site.
+          Manage announcements shown on the public homepage. Enter a title and
+          message, pick a category (Results, Notice, or General), set a
+          destination URL (a relative path like /results/... or an https://
+          link), choose whether it is active, and set its display order.
         </p>
       </div>
 
@@ -195,68 +183,77 @@ export function AnnouncementsManager({
             />
           </div>
 
-          <div className="space-y-2">
-            <Label htmlFor="ann-date">Date *</Label>
-            <Input
-              id="ann-date"
-              type="date"
-              value={form.date}
-              onChange={(e) => setForm((f) => ({ ...f, date: e.target.value }))}
+          <div className="space-y-2 sm:col-span-2">
+            <Label htmlFor="ann-message">Message *</Label>
+            <Textarea
+              id="ann-message"
+              value={form.message}
+              onChange={(e) => setForm((f) => ({ ...f, message: e.target.value }))}
+              maxLength={2000}
+              rows={3}
               required
+              placeholder="The announcement text shown on the homepage card"
             />
           </div>
 
           <div className="space-y-2">
-            <Label htmlFor="ann-type">Type</Label>
+            <Label htmlFor="ann-category">Category</Label>
             <select
-              id="ann-type"
+              id="ann-category"
               className="h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm shadow-xs"
-              value={form.type}
+              value={form.category}
               onChange={(e) =>
-                setForm((f) => ({ ...f, type: e.target.value as Announcement["type"] }))
+                setForm((f) => ({ ...f, category: e.target.value as Announcement["category"] }))
               }
             >
-              {ANNOUNCEMENT_TYPES.map((t) => (
-                <option key={t} value={t}>
-                  {TYPE_LABELS[t]}
+              {ANNOUNCEMENT_CATEGORIES.map((c) => (
+                <option key={c} value={c}>
+                  {CATEGORY_LABELS[c]}
                 </option>
               ))}
             </select>
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="ann-excerpt">Short Excerpt</Label>
-            <Textarea
-              id="ann-excerpt"
-              value={form.excerpt}
-              onChange={(e) => setForm((f) => ({ ...f, excerpt: e.target.value }))}
-              maxLength={500}
-              rows={2}
-              placeholder="One or two sentences shown on the homepage card"
+            <Label htmlFor="ann-target-url">Destination URL</Label>
+            <Input
+              id="ann-target-url"
+              value={form.target_url}
+              onChange={(e) => setForm((f) => ({ ...f, target_url: e.target.value }))}
+              placeholder="/results/... or https://example.com"
             />
+            <p className="text-xs text-muted-foreground">
+              Relative path starting with /, or an https:// link
+            </p>
+          </div>
+
+          <div className="space-y-2">
+            <Label htmlFor="ann-display-order">Display Order</Label>
+            <Input
+              id="ann-display-order"
+              type="number"
+              value={String(form.display_order)}
+              onChange={(e) =>
+                setForm((f) => ({ ...f, display_order: parseInt(e.target.value, 10) || 0 }))
+              }
+              placeholder="0"
+            />
+            <p className="text-xs text-muted-foreground">
+              Lower numbers appear first on the homepage.
+            </p>
           </div>
 
           <div className="space-y-2 sm:col-span-2">
-            <Label htmlFor="ann-content">Full Body</Label>
-            <Textarea
-              id="ann-content"
-              value={form.content}
-              onChange={(e) => setForm((f) => ({ ...f, content: e.target.value }))}
-              maxLength={10000}
-              rows={4}
-              placeholder="Optional details shown on the announcement page"
-            />
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={form.is_active}
+                onChange={(e) => setForm((f) => ({ ...f, is_active: e.target.checked }))}
+              />
+              Active (visible on the public homepage)
+            </label>
           </div>
         </div>
-
-        <label className="flex items-center gap-2 text-sm">
-          <input
-            type="checkbox"
-            checked={form.is_published}
-            onChange={(e) => setForm((f) => ({ ...f, is_published: e.target.checked }))}
-          />
-          Published (visible on the public homepage)
-        </label>
 
         <div className="flex items-center gap-3">
           <Button type="submit" disabled={saving}>
@@ -282,20 +279,28 @@ export function AnnouncementsManager({
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="font-medium">{a.title}</span>
                     <span className="text-xs text-muted-foreground">
-                      {TYPE_LABELS[a.type]} · {formatDate(a.date)}
+                      {CATEGORY_LABELS[a.category]}
                     </span>
                     <span
                       className={`text-xs px-2 py-0.5 rounded-full ${
-                        a.is_published
+                        a.is_active
                           ? "bg-green-100 text-green-800"
                           : "bg-gray-100 text-gray-700"
                       }`}
                     >
-                      {a.is_published ? "Published" : "Draft"}
+                      {a.is_active ? "Active" : "Inactive"}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      Order #{a.display_order}
                     </span>
                   </div>
-                  {a.excerpt && (
-                    <p className="text-sm text-muted-foreground">{a.excerpt}</p>
+                  {a.message && (
+                    <p className="text-sm text-muted-foreground">{a.message}</p>
+                  )}
+                  {a.target_url && (
+                    <p className="text-sm text-muted-foreground truncate max-w-xs">
+                      → {a.target_url}
+                    </p>
                   )}
                 </div>
                 <div className="flex items-center gap-2">
@@ -303,10 +308,10 @@ export function AnnouncementsManager({
                     type="button"
                     variant="outline"
                     size="sm"
-                    onClick={() => togglePublish(a)}
+                    onClick={() => toggleActive(a)}
                     disabled={saving}
                   >
-                    {a.is_published ? "Unpublish" : "Publish"}
+                    {a.is_active ? "Disable" : "Enable"}
                   </Button>
                   <Button
                     type="button"

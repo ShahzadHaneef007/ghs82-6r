@@ -14,11 +14,10 @@ import {
   Phone,
   Mail,
   ChevronRight,
-  Clock,
   AlertCircle,
 } from "lucide-react";
 import { getPublicSchoolConfig } from "@/app/actions/public/school";
-import { getPublishedAnnouncements } from "@/app/(dashboard)/actions/settings/crud";
+import { getActiveAnnouncements } from "@/app/(dashboard)/actions/settings/crud";
 import type { Announcement } from "@/types/index";
 
 export const metadata: Metadata = {
@@ -143,32 +142,36 @@ const galleryPreview = [
   },
 ];
 
-function formatDate(dateStr: string): string {
-  return new Date(dateStr).toLocaleDateString("en-US", {
-    month: "short",
-    day: "numeric",
-    year: "numeric",
-  });
-}
-
-function getAnnouncementIcon(type: string) {
-  switch (type) {
-    case "admission":
-      return GraduationCap;
-    case "event":
-      return Award;
-    case "meeting":
-      return Users;
-    case "holiday":
-      return Clock;
+function getCategoryStyle(category: string) {
+  switch (category) {
+    case "Results":
+      return {
+        badge: "bg-green-100 text-green-800 border border-green-200",
+        iconBg: "bg-green-100 text-green-600",
+        border: "border-green-200",
+        linkText: "View Results",
+      };
+    case "Notice":
+      return {
+        badge: "bg-amber-100 text-amber-800 border border-amber-200",
+        iconBg: "bg-amber-100 text-amber-600",
+        border: "border-amber-200",
+        linkText: "View Details",
+      };
+    case "General":
     default:
-      return AlertCircle;
+      return {
+        badge: "bg-blue-100 text-blue-800 border border-blue-200",
+        iconBg: "bg-blue-100 text-blue-600",
+        border: "border-blue-200",
+        linkText: "View Details",
+      };
   }
 }
 
 export default async function HomePage() {
   const config = await getPublicSchoolConfig();
-  const { data: announcements = [] } = await getPublishedAnnouncements().catch(() => ({
+  const { data: announcements = [] } = await getActiveAnnouncements().catch(() => ({
     data: [] as Announcement[],
     error: null,
   }));
@@ -451,38 +454,52 @@ export default async function HomePage() {
           >
             Latest Announcements
           </h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-4 gap-6">
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
             {announcements.length === 0 ? (
               <p className="col-span-full text-center text-gray-500">
                 No announcements yet.
               </p>
             ) : (
               announcements.map((announcement) => {
-                const Icon = getAnnouncementIcon(announcement.type);
+                const style = getCategoryStyle(announcement.category);
                 return (
                   <article
                     key={announcement.id}
-                    className="bg-navy-50 p-6 rounded-xl border border-navy-100 hover:border-navy-200 transition-colors"
+                    className={`p-6 rounded-xl border ${style.border} hover:border-navy-300 transition-colors bg-white`}
                   >
                     <div className="flex items-start gap-3 mb-3">
-                      <div className="inline-flex items-center justify-center w-10 h-10 rounded-lg bg-navy-100 text-navy-600 flex-shrink-0">
-                        <Icon className="h-5 w-5" aria-hidden="true" />
+                      <div className={`inline-flex items-center justify-center w-10 h-10 rounded-lg ${style.iconBg} flex-shrink-0`}>
+                        {announcement.category === "Results" ? (
+                          <Award className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                        )}
                       </div>
                       <div>
-                        <time
-                          dateTime={announcement.date}
-                          className="text-sm text-navy-500 font-medium"
+                        <span
+                          className={`inline-block text-xs font-semibold px-2 py-0.5 rounded ${style.badge}`}
                         >
-                          {formatDate(announcement.date)}
-                        </time>
+                          {announcement.category}
+                        </span>
                       </div>
                     </div>
                     <h3 className="text-lg font-semibold text-navy-900 mb-2">
                       {announcement.title}
                     </h3>
-                    <p className="text-gray-600 text-sm leading-relaxed">
-                      {announcement.excerpt || announcement.content}
-                    </p>
+                    {announcement.message && (
+                      <p className="text-gray-600 text-sm leading-relaxed mb-4">
+                        {announcement.message}
+                      </p>
+                    )}
+                    {announcement.target_url ? (
+                      <a
+                        href={announcement.target_url}
+                        className="inline-flex items-center gap-1.5 text-navy-600 font-medium text-sm hover:text-navy-700 transition-colors"
+                      >
+                        {style.linkText}
+                        <ChevronRight className="h-4 w-4" />
+                      </a>
+                    ) : null}
                   </article>
                 );
               })
