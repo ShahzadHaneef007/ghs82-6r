@@ -1540,3 +1540,42 @@ No further action required.
 - No conflicts detected by CLI; pending migrations 008–037.
 - No database changes made (no push, no migration up, no reset).
 - Next step (awaiting approval): apply pending migrations 008–037 in order.
+
+---
+
+## Public Results URL Feature (completed 2026-12-25)
+
+### Files changed
+- pp/results/page.tsx — Converted public results page to URL-driven cascading filters with Copy Results Link button.
+
+### Final URL format
+`
+https://ghs82-6r.vercel.app/results?session=<SESSION_ID>&examination=<EXAM_ID>&class=<CLASS_ID>&section=<SECTION_ID>&student=<STUDENT_ID>
+`
+All params optional. When session, examination, class, and section are all present and valid, the page auto-loads results. Adding student auto-opens that student's result card.
+
+### Copy Results Link button
+- Appears only when all four filters (session, examination, class, section) are selected.
+- Generates the full absolute URL using window.location.origin.
+- Copies to clipboard via 
+avigator.clipboard.writeText().
+- Shows success/failure toast message for 3 seconds.
+- Mobile-friendly (full-width button, standard Button component).
+
+### Validation
+- Invalid session URL param ? "Invalid session link." error.
+- Invalid examination URL param ? "Invalid examination link." error.
+- Invalid class/section params ? filter not applied, user can select from available options.
+- Only published results are shown (unchanged RLS, service client used for reads).
+
+### Tests performed
+- 
+px tsc --noEmit — passes (0 errors)
+- 
+px eslint app/results/page.tsx — passes (0 errors, 0 warnings)
+- Local typecheck and lint verified. Live Vercel testing pending redeploy.
+
+### Remaining limitations
+- Vercel redeploy required for live changes (push triggered auto-deploy).
+- Build not run locally (no 
+pm run build executed).
