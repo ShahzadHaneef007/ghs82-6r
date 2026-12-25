@@ -1579,3 +1579,26 @@ px eslint app/results/page.tsx — passes (0 errors, 0 warnings)
 - Vercel redeploy required for live changes (push triggered auto-deploy).
 - Build not run locally (no 
 pm run build executed).
+
+---
+
+## Build Fix (2026-12-25)
+
+### Problem
+Vercel build failed on /results page: useSearchParams() cannot be used during static prerendering.
+
+### Fix
+Replaced useSearchParams() from 
+ext/navigation with client-side URLSearchParams reading window.location.search. This avoids prerender-time access to search params since window is only available on the client.
+
+### Files changed
+- pp/results/page.tsx — Removed useSearchParams import, added useMemo + window.location.search for reading URL params.
+
+### Verification
+- 
+px tsc --noEmit — passes (0 errors)
+- 
+px eslint app/results/page.tsx — passes (0 errors, 0 warnings)
+- 
+pm run build — passes (no prerender errors)
+- Pushed commit c1f7965 to main; Vercel redeploying.
