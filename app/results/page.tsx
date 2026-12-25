@@ -1,6 +1,7 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useSearchParams, useRouter } from "next/navigation";
+import { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import {
   Card,
@@ -172,6 +173,8 @@ function ResultCard({
 }
 
 export default function PublicResultsPage() {
+  const searchParams = useSearchParams();
+  const router = useRouter();
   const [schoolName, setSchoolName] = useState<string>("Govt. High School 82/6-R Sahiwal");
   const [sessions, setSessions] = useState<PublicSession[]>([]);
   const [examinations, setExaminations] = useState<PublicExamination[]>([]);
@@ -187,22 +190,64 @@ export default function PublicResultsPage() {
   const [selectedClass, setSelectedClass] = useState<string | null>(null);
   const [selectedSection, setSelectedSection] = useState<string | null>(null);
 
-  useEffect(() => {
-    let ignore = false;
-    async function load() {
-      try {
-        const { sessions, error, school } = await getPublishedSessionsPublic();
-        if (!ignore) {
-          if (error) setError(error);
-          if (school) setSchoolName(school.name || "Govt. High School 82/6-R Sahiwal");
-          setSessions(sessions || []);
-        }
-      } catch {
-        if (!ignore) setError("Failed to load sessions.");
-      }
+  const urlSession = searchParams.get("session") || undefined;
+  const urlExam = searchParams.get("examination") || undefined;
+  const urlClass = searchParams.get("class") || undefined;
+  const urlSection = searchParams.get("section") || undefined;
+  const urlStudent = searchParams.get("student") || undefined;
+
+  const loadExaminations = useCallback(async (sessionId: string) => {
+    try {
+      const { examinations: ex, error } = await getPublishedExaminationsForSession({
+        academic_session_id: sessionId,
+      });
+      if (error) setError(error);
+      else setExaminations(ex || []);
+    } catch {
+      setError("Failed to load examinations.");
     }
-    load();
-    return () => { ignore = true; };
+  }, []);
+
+  const loadClasses = useCallback(async (examId: string) => {
+    try {
+      const { classes: cs, error } = await getClassesForExamination({ examination_id: examId });
+      if (error) setError(error);
+      else setClasses(cs || []);
+    } catch {
+      setError("Failed to load classes.");
+    }
+  }, []);
+
+  const loadSections = useCallback(async (examId: string, classId: string) => {
+    try {
+      const { sections: sc, error } = await getSectionsForClassAndExam({
+        examination_id: examId,
+        class_id: classId,
+      });
+      if (error) setError(error);
+      else setSections(sc || []);
+    } catch {
+      setError("Failed to load sections.");
+    }
+  }, []);
+
+  const loadStudents = useCallback(async (examId: string, classId: string, sectionId: string) => {
+    setLoading(true);
+    setError(null);
+    try {
+      const { students: loadedStudents, error } =
+        await getStudentsForSectionAndExam({
+          examination_id: examId,
+          class_id: classId,
+          section_id: sectionId,
+        });
+      if (error) setError(error);
+      else setStudents(loadedStudents || []);
+    } catch {
+      setError("Failed to load students.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
 
   const handleSessionChange = async (id: string) => {
@@ -213,15 +258,8 @@ export default function PublicResultsPage() {
     setStudents([]);
     setSelectedStudent(null);
     setError(null);
-    try {
-      const { examinations, error } = await getPublishedExaminationsForSession({
-        academic_session_id: id,
-      });
-      if (error) setError(error);
-      else setExaminations(examinations || []);
-    } catch {
-      setError("Failed to load examinations.");
-    }
+    await loadExaminations(id);
+    updateUrl();
   };
 
   const handleExamChange = async (id: string) => {
@@ -231,13 +269,8 @@ export default function PublicResultsPage() {
     setStudents([]);
     setSelectedStudent(null);
     setError(null);
-    try {
-      const { classes, error } = await getClassesForExamination({ examination_id: id });
-      if (error) setError(error);
-      else setClasses(classes || []);
-    } catch {
-      setError("Failed to load classes.");
-    }
+    await loadClasses(id);
+    updateUrl();
   };
 
   const handleClassChange = async (id: string) => {
@@ -247,16 +280,8 @@ export default function PublicResultsPage() {
     setStudents([]);
     setSelectedStudent(null);
     setError(null);
-    try {
-      const { sections, error } = await getSectionsForClassAndExam({
-        examination_id: selectedExam,
-        class_id: id,
-      });
-      if (error) setError(error);
-      else setSections(sections || []);
-    } catch {
-      setError("Failed to load sections.");
-    }
+    await loadSections(selectedExam, id);
+    updateUrl();
   };
 
   const handleSectionChange = async (id: string) => {
@@ -266,20 +291,8 @@ export default function PublicResultsPage() {
     setSelectedStudent(null);
     setError(null);
     setLoading(true);
-    try {
-      const { students: loadedStudents, error } =
-        await getStudentsForSectionAndExam({
-          examination_id: selectedExam,
-          class_id: selectedClass,
-          section_id: id,
-        });
-      if (error) setError(error);
-      else setStudents(loadedStudents || []);
-    } catch {
-      setError("Failed to load students.");
-    } finally {
-      setLoading(false);
-    }
+    await loadStudents(selectedExam, selectedClass, id);
+    updateUrl();
   };
 
   const handleSelectStudent = async (student: PublicStudentResult) => {
@@ -287,13 +300,85 @@ export default function PublicResultsPage() {
     setLoading(true);
     setError(null);
     try {
-      // Need snapshot_id; we don't carry it in the lightweight student type.
-      // Re-fetch via the section flow already has it embedded in subject results.
       setSelectedStudent(student);
     } finally {
       setLoading(false);
     }
+    updateUrl(student.id);
   };
+
+  const updateUrl = (studentId?: string) => {
+    const params = new URLSearchParams();
+    if (selectedSession) params.set("session", selectedSession);
+    if (selectedExam) params.set("examination", selectedExam);
+    if (selectedClass) params.set("class", selectedClass);
+    if (selectedSection) params.set("section", selectedSection);
+    if (studentId) params.set("student", studentId);
+    router.replace(`/results?${params.toString()}`, { scroll: false });
+  };
+
+  useEffect(() => {
+    let ignore = false;
+    async function load() {
+      try {
+        const { sessions, error, school } = await getPublishedSessionsPublic();
+        if (!ignore) {
+          if (error) setError(error);
+          if (school) setSchoolName(school.name || "Govt. High School 82/6-R Sahiwal");
+          setSessions(sessions || []);
+          if (urlSession) setSelectedSession(urlSession);
+        }
+      } catch {
+        if (!ignore) setError("Failed to load sessions.");
+      }
+    }
+    load();
+    return () => { ignore = true; };
+  }, [urlSession]);
+
+  useEffect(() => {
+    if (!selectedSession) return;
+    loadExaminations(selectedSession);
+  }, [selectedSession, loadExaminations]);
+
+  useEffect(() => {
+    if (!urlExam || examinations.length === 0 || selectedExam) return;
+    const exam = examinations.find((e) => e.id === urlExam);
+    if (exam) setSelectedExam(urlExam);
+  }, [urlExam, examinations, selectedExam]);
+
+  useEffect(() => {
+    if (!selectedExam) return;
+    loadClasses(selectedExam);
+  }, [selectedExam, loadClasses]);
+
+  useEffect(() => {
+    if (!urlClass || classes.length === 0 || selectedClass) return;
+    const cls = classes.find((c) => c.id === urlClass);
+    if (cls) setSelectedClass(urlClass);
+  }, [urlClass, classes, selectedClass]);
+
+  useEffect(() => {
+    if (!selectedClass || !selectedExam) return;
+    loadSections(selectedExam, selectedClass);
+  }, [selectedClass, selectedExam, loadSections]);
+
+  useEffect(() => {
+    if (!urlSection || sections.length === 0 || selectedSection) return;
+    const sec = sections.find((s) => s.id === urlSection);
+    if (sec) setSelectedSection(urlSection);
+  }, [urlSection, sections, selectedSection]);
+
+  useEffect(() => {
+    if (!selectedSection || !selectedExam || !selectedClass) return;
+    loadStudents(selectedExam, selectedClass, selectedSection);
+  }, [selectedSection, selectedExam, selectedClass, loadStudents]);
+
+  useEffect(() => {
+    if (!urlStudent || students.length === 0 || selectedStudent) return;
+    const st = students.find((s) => s.id === urlStudent);
+    if (st) setSelectedStudent(st);
+  }, [urlStudent, students, selectedStudent]);
 
   if (loading && !selectedStudent) {
     return (
