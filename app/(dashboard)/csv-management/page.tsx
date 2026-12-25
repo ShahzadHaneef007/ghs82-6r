@@ -63,7 +63,7 @@ export default async function CsvManagementPage() {
                 <a href="/api/students/template">Download Blank Template</a>
               </Button>
               <Button variant="outline" size="sm" asChild>
-                <a href="/api/students/export">Export Existing Data</a>
+                <a href="/api/students/export-csv">Export Existing Data (CSV)</a>
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
