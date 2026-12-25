@@ -251,6 +251,68 @@ export default async function HomePage() {
         </div>
       </section>
 
+      <section id="announcements" className="py-20 bg-white" aria-labelledby="announcements-heading">
+        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
+          <h2
+            id="announcements-heading"
+            className="text-3xl sm:text-4xl font-bold text-navy-900 text-center mb-12"
+          >
+            Latest Announcements
+          </h2>
+          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
+            {announcements.length === 0 ? (
+              <p className="col-span-full text-center text-gray-500">
+                No announcements yet.
+              </p>
+            ) : (
+              announcements.map((announcement) => {
+                const style = getCategoryStyle(announcement.category);
+                return (
+                  <article
+                    key={announcement.id}
+                    className={`p-6 rounded-xl border ${style.border} hover:border-navy-300 transition-colors bg-white`}
+                  >
+                    <div className="flex items-start gap-3 mb-3">
+                      <div className={`inline-flex items-center justify-center w-10 h-10 rounded-lg ${style.iconBg} flex-shrink-0`}>
+                        {announcement.category === "Results" ? (
+                          <Award className="h-5 w-5" aria-hidden="true" />
+                        ) : (
+                          <AlertCircle className="h-5 w-5" aria-hidden="true" />
+                        )}
+                      </div>
+                      <div>
+                        <span
+                          className={`inline-block text-xs font-semibold px-2 py-0.5 rounded ${style.badge}`}
+                        >
+                          {announcement.category}
+                        </span>
+                      </div>
+                    </div>
+                    <h3 className="text-lg font-semibold text-navy-900 mb-2">
+                      {announcement.title}
+                    </h3>
+                    {announcement.message && (
+                      <p className="text-gray-600 text-sm leading-relaxed mb-4">
+                        {announcement.message}
+                      </p>
+                    )}
+                    {announcement.target_url ? (
+                      <a
+                        href={announcement.target_url}
+                        className="inline-flex items-center gap-1.5 text-navy-600 font-medium text-sm hover:text-navy-700 transition-colors"
+                      >
+                        {style.linkText}
+                        <ChevronRight className="h-4 w-4" />
+                      </a>
+                    ) : null}
+                  </article>
+                );
+              })
+            )}
+          </div>
+        </div>
+      </section>
+
       <section id="about" className="py-20 bg-white" aria-labelledby="about-heading">
         <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
           <div className="grid lg:grid-cols-2 gap-12 items-center">
@@ -442,68 +504,6 @@ export default async function HomePage() {
                 </div>
               </article>
             ))}
-          </div>
-        </div>
-      </section>
-
-      <section id="announcements" className="py-20 bg-white" aria-labelledby="announcements-heading">
-        <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-          <h2
-            id="announcements-heading"
-            className="text-3xl sm:text-4xl font-bold text-navy-900 text-center mb-12"
-          >
-            Latest Announcements
-          </h2>
-          <div className="grid md:grid-cols-2 lg:grid-cols-3 gap-6">
-            {announcements.length === 0 ? (
-              <p className="col-span-full text-center text-gray-500">
-                No announcements yet.
-              </p>
-            ) : (
-              announcements.map((announcement) => {
-                const style = getCategoryStyle(announcement.category);
-                return (
-                  <article
-                    key={announcement.id}
-                    className={`p-6 rounded-xl border ${style.border} hover:border-navy-300 transition-colors bg-white`}
-                  >
-                    <div className="flex items-start gap-3 mb-3">
-                      <div className={`inline-flex items-center justify-center w-10 h-10 rounded-lg ${style.iconBg} flex-shrink-0`}>
-                        {announcement.category === "Results" ? (
-                          <Award className="h-5 w-5" aria-hidden="true" />
-                        ) : (
-                          <AlertCircle className="h-5 w-5" aria-hidden="true" />
-                        )}
-                      </div>
-                      <div>
-                        <span
-                          className={`inline-block text-xs font-semibold px-2 py-0.5 rounded ${style.badge}`}
-                        >
-                          {announcement.category}
-                        </span>
-                      </div>
-                    </div>
-                    <h3 className="text-lg font-semibold text-navy-900 mb-2">
-                      {announcement.title}
-                    </h3>
-                    {announcement.message && (
-                      <p className="text-gray-600 text-sm leading-relaxed mb-4">
-                        {announcement.message}
-                      </p>
-                    )}
-                    {announcement.target_url ? (
-                      <a
-                        href={announcement.target_url}
-                        className="inline-flex items-center gap-1.5 text-navy-600 font-medium text-sm hover:text-navy-700 transition-colors"
-                      >
-                        {style.linkText}
-                        <ChevronRight className="h-4 w-4" />
-                      </a>
-                    ) : null}
-                  </article>
-                );
-              })
-            )}
           </div>
         </div>
       </section>
