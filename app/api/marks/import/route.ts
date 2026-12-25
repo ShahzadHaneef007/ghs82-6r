@@ -32,8 +32,21 @@ export async function POST(req: Request): Promise<NextResponse> {
     let saved = 0;
     const updatedAt = new Date().toISOString();
 
-    for (let i = 0; i < plan.validMarks.length; i += CHUNK_SIZE) {
-      const chunk = plan.validMarks.slice(i, i + CHUNK_SIZE).map((mark) => ({
+    const seenMarks = new Set<string>();
+    const uniqueValidMarks: typeof plan.validMarks = [];
+    let duplicateMarks = 0;
+    for (const mark of plan.validMarks) {
+      const key = `${mark.examination_subject_id}|${mark.student_id}`;
+      if (seenMarks.has(key)) {
+        duplicateMarks++;
+        continue;
+      }
+      seenMarks.add(key);
+      uniqueValidMarks.push(mark);
+    }
+
+    for (let i = 0; i < uniqueValidMarks.length; i += CHUNK_SIZE) {
+      const chunk = uniqueValidMarks.slice(i, i + CHUNK_SIZE).map((mark) => ({
         examination_subject_id: mark.examination_subject_id,
         student_id: mark.student_id,
         obtained_marks: mark.obtained_marks,
@@ -67,6 +80,7 @@ export async function POST(req: Request): Promise<NextResponse> {
       validRows: plan.summary.validRows,
       invalidRows: plan.summary.invalidRows,
       marksToSave: plan.summary.marksToSave,
+      duplicateMarks,
     });
   } catch (err) {
     return NextResponse.json(
