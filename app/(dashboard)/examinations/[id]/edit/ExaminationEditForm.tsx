@@ -76,7 +76,7 @@ interface ExaminationEditFormProps {
       passing_marks: number;
     }>;
   };
-  isDraft: boolean;
+  canEdit: boolean;
   sessions: Option[];
   classes: Option[];
   sections: SectionExtended[];
@@ -85,7 +85,7 @@ interface ExaminationEditFormProps {
 
 export default function ExaminationEditForm({
   examination,
-  isDraft,
+  canEdit,
   sessions,
   classes: classesOptions,
   sections,
@@ -120,14 +120,14 @@ export default function ExaminationEditForm({
   );
 
   function updateClassField(index: number, field: keyof ClassInput, value: string | number | null | SubjectInput[]) {
-    if (!isDraft) return;
+    if (!canEdit) return;
     setSelectedClasses((prev) =>
       prev.map((c, i) => (i === index ? { ...c, [field]: value } : c)),
     );
   }
 
   function addSubject(classIndex: number) {
-    if (!isDraft) return;
+    if (!canEdit) return;
     setSelectedClasses((prev) =>
       prev.map((c, i) =>
         i === classIndex
@@ -150,7 +150,7 @@ export default function ExaminationEditForm({
   }
 
   function removeSubject(classIndex: number, subjectIndex: number) {
-    if (!isDraft) return;
+    if (!canEdit) return;
     setSelectedClasses((prev) =>
       prev.map((c, i) =>
         i === classIndex
@@ -169,7 +169,7 @@ export default function ExaminationEditForm({
     field: keyof SubjectInput,
     value: string | number,
   ) {
-    if (!isDraft) return;
+    if (!canEdit) return;
     setSelectedClasses((prev) =>
       prev.map((c, i) => {
         if (i !== classIndex) return c;
@@ -185,8 +185,8 @@ export default function ExaminationEditForm({
 
   async function handleSave() {
     setError("");
-    if (!isDraft) {
-      setError("Only draft examinations can be edited.");
+    if (!canEdit) {
+      setError("Only draft or closed examinations can be edited.");
       return;
     }
     if (!title.trim()) {
@@ -286,7 +286,7 @@ export default function ExaminationEditForm({
             id="title"
             value={title}
             onChange={(e) => setTitle(e.target.value)}
-            disabled={!isDraft}
+            disabled={!canEdit}
             required
           />
         </div>
@@ -295,7 +295,7 @@ export default function ExaminationEditForm({
           <Select
             value={examinationType}
             onValueChange={(val) => setExaminationType(val as "FIRST_TERM" | "MID_TERM" | "SECOND_TERM" | "FINAL_TERM" | "MONTHLY_TEST" | "ANNUAL_EXAMINATION" | "OTHER")}
-            disabled={!isDraft}
+            disabled={!canEdit}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select type" />
@@ -314,7 +314,7 @@ export default function ExaminationEditForm({
           <Select
             value={academicSessionId}
             onValueChange={(val) => setAcademicSessionId(val)}
-            disabled={!isDraft}
+            disabled={!canEdit}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select session" />
@@ -333,7 +333,7 @@ export default function ExaminationEditForm({
             type="date"
             value={startDate}
             onChange={(e) => setStartDate(e.target.value)}
-            disabled={!isDraft}
+            disabled={!canEdit}
             required
           />
         </div>
@@ -344,7 +344,7 @@ export default function ExaminationEditForm({
             type="date"
             value={endDate}
             onChange={(e) => setEndDate(e.target.value)}
-            disabled={!isDraft}
+            disabled={!canEdit}
             required
           />
         </div>
@@ -353,7 +353,7 @@ export default function ExaminationEditForm({
           <Select
             value={status as "DRAFT" | "PUBLISHED" | "CLOSED"}
             onValueChange={(val) => setStatus(val as "DRAFT" | "PUBLISHED" | "CLOSED")}
-            disabled={!isDraft}
+            disabled={!canEdit}
           >
             <SelectTrigger className="w-full">
               <SelectValue placeholder="Select status" />
@@ -367,7 +367,7 @@ export default function ExaminationEditForm({
         </div>
       </div>
 
-      {isDraft && (
+      {canEdit && (
         <ExaminationCsvActions
           examinationId={examination.id}
           examinationTitle={examination.title}
@@ -378,7 +378,7 @@ export default function ExaminationEditForm({
         />
       )}
 
-      {isDraft && (
+      {canEdit && (
         <>
           <div className="space-y-2">
             <Label>Participating Classes &amp; Subjects</Label>
@@ -451,7 +451,7 @@ export default function ExaminationEditForm({
                             })),
                         );
                       }}
-                      disabled={!isDraft}
+                      disabled={!canEdit}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="Select class" />
@@ -495,7 +495,7 @@ export default function ExaminationEditForm({
                             })),
                         );
                       }}
-                      disabled={!isDraft}
+                      disabled={!canEdit}
                     >
                       <SelectTrigger className="w-full">
                         <SelectValue placeholder="Select section" />
@@ -516,7 +516,7 @@ export default function ExaminationEditForm({
                       onClick={() => addSubject(classIndex)}
                       variant="outline"
                       size="sm"
-                      disabled={!isDraft}
+                      disabled={!canEdit}
                     >
                       <Plus className="h-4 w-4 mr-2" /> Add Subject
                     </Button>
@@ -542,7 +542,7 @@ export default function ExaminationEditForm({
                             subjectOpt?.label || "",
                           );
                         }}
-                        disabled={!isDraft}
+                        disabled={!canEdit}
                       >
                         <SelectTrigger className="w-full">
                           <SelectValue placeholder="Select subject" />
@@ -569,7 +569,7 @@ export default function ExaminationEditForm({
                             parseInt(e.target.value) || 0,
                           )
                         }
-                        disabled={!isDraft}
+                        disabled={!canEdit}
                         required
                       />
                     </div>
@@ -586,7 +586,7 @@ export default function ExaminationEditForm({
                             parseInt(e.target.value) || 0,
                           )
                         }
-                        disabled={!isDraft}
+                        disabled={!canEdit}
                         required
                       />
                     </div>
@@ -595,7 +595,7 @@ export default function ExaminationEditForm({
                         variant="destructive"
                         size="sm"
                         onClick={() => removeSubject(classIndex, subjIndex)}
-                        disabled={!isDraft}
+                        disabled={!canEdit}
                       >
                         <Trash2 className="h-4 w-4" />
                       </Button>
@@ -615,7 +615,7 @@ export default function ExaminationEditForm({
             }
             variant="outline"
             size="sm"
-            disabled={!isDraft}
+            disabled={!canEdit}
           >
             <Plus className="h-4 w-4 mr-2" /> Add Another Class
           </Button>
@@ -629,10 +629,10 @@ export default function ExaminationEditForm({
       <Button
         type="button"
         onClick={handleSave}
-        disabled={!isDraft}
+        disabled={!canEdit}
         className="ml-auto"
       >
-        {isDraft ? "Save Changes" : "View Only"}
+        {canEdit ? "Save Changes" : "View Only"}
       </Button>
     </div>
     </>

@@ -92,7 +92,7 @@ export default async function EditExaminationPage({
     );
   }
 
-  const isDraft = examination.status === "DRAFT";
+  const canEdit = examination.status === "DRAFT" || examination.status === "CLOSED";
 
   const [sessions, classes, sections, subjects] = await Promise.all([
     getSessions(),
@@ -107,7 +107,7 @@ export default async function EditExaminationPage({
         <CardHeader>
           <CardTitle>Edit Examination</CardTitle>
           <CardDescription>
-            {isDraft
+            {canEdit
               ? "Modify examination details, classes, and subjects."
               : "Published examinations can only be closed. Details are read-only."}
           </CardDescription>
@@ -120,7 +120,7 @@ export default async function EditExaminationPage({
           )}
           <ExaminationEditForm
             examination={examination}
-            isDraft={isDraft}
+            canEdit={canEdit}
             sessions={sessions}
             classes={classes}
             sections={sections}
