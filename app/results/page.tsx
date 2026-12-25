@@ -183,7 +183,6 @@ export default function PublicResultsPage() {
   const [selectedStudent, setSelectedStudent] = useState<PublicStudentResult | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [copyMessage, setCopyMessage] = useState<string | null>(null);
 
   const [selectedSession, setSelectedSession] = useState<string | null>(null);
   const [selectedExam, setSelectedExam] = useState<string | null>(null);
@@ -199,30 +198,6 @@ export default function PublicResultsPage() {
   const urlClass = urlParams.get("class") || undefined;
   const urlSection = urlParams.get("section") || undefined;
   const urlStudent = urlParams.get("student") || undefined;
-
-  const allFiltersSelected = Boolean(selectedSession && selectedExam && selectedClass && selectedSection);
-
-  const currentResultsLink = useMemo(() => {
-    if (!allFiltersSelected) return null;
-    const params = new URLSearchParams();
-    if (selectedSession) params.set("session", selectedSession);
-    if (selectedExam) params.set("examination", selectedExam);
-    if (selectedClass) params.set("class", selectedClass);
-    if (selectedSection) params.set("section", selectedSection);
-    return `${window.location.origin}/results?${params.toString()}`;
-  }, [allFiltersSelected, selectedSession, selectedExam, selectedClass, selectedSection]);
-
-  const copyResultsLink = async () => {
-    if (!currentResultsLink) return;
-    try {
-      await navigator.clipboard.writeText(currentResultsLink);
-      setCopyMessage("Link copied to clipboard.");
-      setTimeout(() => setCopyMessage(null), 3000);
-    } catch {
-      setCopyMessage("Failed to copy link.");
-      setTimeout(() => setCopyMessage(null), 3000);
-    }
-  };
 
   const loadExaminations = useCallback(async (sessionId: string) => {
     try {
@@ -561,29 +536,6 @@ export default function PublicResultsPage() {
                       </option>
                     ))}
                   </select>
-                </div>
-              )}
-
-              {allFiltersSelected && (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between p-3 rounded-md bg-blue-50 border border-blue-200 dark:bg-blue-900/30 dark:border-blue-500/40">
-                    <span className="text-sm text-blue-700 dark:text-blue-300 font-medium">
-                      Shareable Results Link
-                    </span>
-                    <Button
-                      onClick={copyResultsLink}
-                      size="sm"
-                      variant="outline"
-                      className="text-blue-700 dark:text-blue-300 border-blue-300 dark:border-blue-500 hover:bg-blue-100 dark:hover:bg-blue-800/50"
-                    >
-                      Copy Link
-                    </Button>
-                  </div>
-                  {copyMessage && (
-                    <div className="text-xs text-green-600 dark:text-green-400">
-                      {copyMessage}
-                    </div>
-                  )}
                 </div>
               )}
 
