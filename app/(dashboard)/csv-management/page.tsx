@@ -2,6 +2,8 @@ import { getCurrentUser } from "@/lib/auth/check-admin";
 import Link from "next/link";
 import { StudentRegisterImport } from "./StudentRegisterImport";
 import { TeacherAssignmentsImport } from "./TeacherAssignmentsImport";
+import { ExaminationSubjectsImport } from "./ExaminationSubjectsImport";
+import { listExaminations } from "@/app/(dashboard)/actions/examinations/crud";
 import {
   Card,
   CardContent,
@@ -31,6 +33,13 @@ export default async function CsvManagementPage() {
       </div>
     );
   }
+
+  const drafts = await listExaminations({ status: "DRAFT" });
+  const draftExams = (drafts.examinations || []).map((exam) => ({
+    id: exam.id,
+    title: exam.title,
+    session_name: exam.session_name ?? null,
+  }));
 
   return (
     <div className="space-y-6 p-6">
@@ -141,9 +150,7 @@ export default async function CsvManagementPage() {
                   Download Sample CSV
                 </a>
               </Button>
-              <Button size="sm" asChild>
-                <Link href="/examinations">Import Examination Subjects</Link>
-              </Button>
+              <ExaminationSubjectsImport examinations={draftExams} />
             </div>
             <p className="text-xs text-muted-foreground">
               Select a DRAFT examination on the Examinations page to access
