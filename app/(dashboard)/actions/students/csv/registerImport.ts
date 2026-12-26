@@ -243,7 +243,16 @@ export async function importStudentsFromRegisterCsv(
   async function resolveClassId(name: string): Promise<string | null> {
     if (classCache.has(name)) return classCache.get(name) || null;
     const { data } = await supabase.from("classes").select("id").eq("name", name).eq("archived", false).single();
-    const id = data?.id || null;
+    let id = data?.id || null;
+    if (!id) {
+      // Auto-create missing class so imports don't fail on new grade levels.
+      const { data: created, error: createError } = await supabase
+        .from("classes")
+        .insert({ name, sort_order: 0 })
+        .select("id")
+        .single();
+      if (!createError && created?.id) id = created.id;
+    }
     classCache.set(name, id);
     return id;
   }
@@ -258,7 +267,16 @@ export async function importStudentsFromRegisterCsv(
       .eq("class_id", classId)
       .eq("archived", false)
       .single();
-    const id = data?.id || null;
+    let id = data?.id || null;
+    if (!id) {
+      // Auto-create missing section within the class.
+      const { data: created, error: createError } = await supabase
+        .from("sections")
+        .insert({ name, class_id: classId })
+        .select("id")
+        .single();
+      if (!createError && created?.id) id = created.id;
+    }
     sectionCache.set(key, id);
     return id;
   }
@@ -266,7 +284,25 @@ export async function importStudentsFromRegisterCsv(
   async function resolveSessionId(name: string): Promise<string | null> {
     if (sessionCache.has(name)) return sessionCache.get(name) || null;
     const { data } = await supabase.from("academic_sessions").select("id").eq("name", name).eq("archived", false).single();
-    const id = data?.id || null;
+    let id = data?.id || null;
+    if (!id) {
+      // Derive a date range from the session name (e.g. "2026-2027") and auto-create.
+      const match = name.match(/(\d{4})\s*[-/]\s*(\d{4})/);
+      const startYear = match ? Number(match[1]) : new Date().getFullYear();
+      const endYear = match ? Number(match[2]) : startYear + 1;
+      const { data: created, error: createError } = await supabase
+        .from("academic_sessions")
+        .insert({
+          name,
+          start_date: `${startYear}-01-01`,
+          end_date: `${endYear}-12-31`,
+          is_active: false,
+          archived: false,
+        })
+        .select("id")
+        .single();
+      if (!createError && created?.id) id = created.id;
+    }
     sessionCache.set(name, id);
     return id;
   }

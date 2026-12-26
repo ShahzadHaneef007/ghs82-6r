@@ -24,6 +24,9 @@ interface PreviewResult {
   totalRows: number;
   validRows: number;
   invalidRows: number;
+  missingClasses?: string[];
+  missingSections?: string[];
+  missingSessions?: string[];
   error?: string;
 }
 
@@ -166,6 +169,19 @@ export function StudentRegisterImport() {
                     {showAll ? "Show first 20" : `Show all ${preview.totalRows} rows`}
                   </Button>
                 )}
+                {(() => {
+                  const mc = preview.missingClasses?.length ?? 0;
+                  const ms = preview.missingSections?.length ?? 0;
+                  const mss = preview.missingSessions?.length ?? 0;
+                  return mc + ms + mss > 0 ? (
+                  <div className="rounded-md border border-amber-300 bg-amber-50 p-3 text-sm text-amber-900">
+                    <p className="font-medium">Missing entities will be auto-created:</p>
+                    {mc ? <p>Classes: {preview.missingClasses?.join(", ")}</p> : null}
+                    {ms ? <p>Sections: {preview.missingSections?.join(", ")}</p> : null}
+                    {mss ? <p>Sessions: {preview.missingSessions?.join(", ")}</p> : null}
+                  </div>
+                  ) : null;
+                })()}
                 {preview.invalidRows > 0 && (
                   <details className="text-sm">
                     <summary className="cursor-pointer">Show invalid rows</summary>
