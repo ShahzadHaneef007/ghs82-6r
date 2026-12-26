@@ -46,7 +46,7 @@ export interface RegisterCsvImportResult {
   error?: string;
 }
 
-const REQUIRED_FIELDS = ["admission_number", "first_name", "last_name", "class", "section", "academic_session"];
+const REQUIRED_FIELDS = ["admission_number", "first_name", "class", "section", "academic_session"];
 const VALID_GENDERS = ["MALE", "FEMALE", "OTHER"];
 const VALID_STATUSES = ["ACTIVE", "ARCHIVED"];
 
@@ -319,7 +319,7 @@ export async function importStudentsFromRegisterCsv(
         admission_number: admission,
         roll_number: row.roll_number || null,
         first_name: row.first_name as string,
-        last_name: row.last_name as string,
+        last_name: (row.last_name as string) || null,
         father_name: row.father_name || null,
         date_of_birth: row.date_of_birth || null,
         gender: row.gender || null,
