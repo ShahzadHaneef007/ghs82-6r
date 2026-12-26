@@ -51,33 +51,54 @@ export async function GET(): Promise<NextResponse> {
       return NextResponse.json({ error: error.message }, { status: 500 });
     }
 
-    // Fetch student subject assignments for all students
+    // Fetch student subject assignments for all students (by student ID only,
+    // independent of session linkage, so the column is never silently empty).
     const studentIds = ((data || []) as Array<Record<string, unknown>>).map((r) => String(r.id));
-    const sessionIds = Array.from(
-      new Set(
-        ((data || []) as Array<Record<string, unknown>>).map((r) => {
-          const sess = Array.isArray(r.academic_sessions) ? r.academic_sessions[0] : r.academic_sessions;
-          return String((sess as { id?: string })?.id ?? "");
-        }).filter(Boolean),
-      ),
-    );
+
+    // Fetch class subjects for the distinct class/session pairs so we can compute
+    // each student's effective subject list (class subjects + student ADD − student EXCLUDE).
+    const classSectionPairs = new Map<string, { classId?: string; sessionId?: string }>();
+    for (const row of (data || []) as Array<Record<string, unknown>>) {
+      const classes = Array.isArray(row.classes) ? row.classes[0] : row.classes;
+      const sessions = Array.isArray(row.academic_sessions) ? row.academic_sessions[0] : row.academic_sessions;
+      const classId = (classes as { id?: string })?.id;
+      const sessionId = (sessions as { id?: string })?.id;
+      if (classId && sessionId) {
+        classSectionPairs.set(`${classId}:${sessionId}`, { classId, sessionId });
+      }
+    }
+
+    const classSubjectMap = new Map<string, string[]>();
+    if (classSectionPairs.size > 0) {
+      const classIds = Array.from(new Set(Array.from(classSectionPairs.values()).map((p) => p.classId as string)));
+      const sessionIds = Array.from(new Set(Array.from(classSectionPairs.values()).map((p) => p.sessionId as string)));
+      const { data: classSubjects } = await supabase
+        .from("class_subjects")
+        .select("class_id, academic_session_id, subjects!class_subjects_subject_id_fkey (name)")
+        .in("class_id", classIds)
+        .in("academic_session_id", sessionIds);
+
+      for (const cs of (classSubjects || []) as Array<Record<string, unknown>>) {
+        const key = `${String(cs.class_id)}:${String(cs.academic_session_id)}`;
+        const subjectName = (cs.subjects as { name?: string })?.name || "";
+        if (!classSubjectMap.has(key)) classSubjectMap.set(key, []);
+        classSubjectMap.get(key)!.push(subjectName);
+      }
+    }
 
     const assignmentsByStudent = new Map<string, string[]>();
-    if (studentIds.length > 0 && sessionIds.length > 0) {
+    if (studentIds.length > 0) {
       const { data: assignments } = await supabase
         .from("student_subject_assignments")
-        .select("student_id, assignment_type, subjects!student_subject_assignments_subject_id_fkey (name)")
+        .select("student_id, academic_session_id, assignment_type, subjects!student_subject_assignments_subject_id_fkey (name)")
         .in("student_id", studentIds)
-        .in("academic_session_id", sessionIds)
         .eq("is_active", true);
 
       for (const a of (assignments || []) as Array<Record<string, unknown>>) {
         const sid = String(a.student_id);
         const subjectName = (a.subjects as { name?: string })?.name || "";
         const prefix = a.assignment_type === "EXCLUDE" ? "-" : "+";
-        if (!assignmentsByStudent.has(sid)) {
-          assignmentsByStudent.set(sid, []);
-        }
+        if (!assignmentsByStudent.has(sid)) assignmentsByStudent.set(sid, []);
         assignmentsByStudent.get(sid)!.push(`${prefix}${subjectName}`);
       }
     }
@@ -106,7 +127,29 @@ export async function GET(): Promise<NextResponse> {
       const classes = Array.isArray(row.classes) ? row.classes[0] : row.classes;
       const sections = Array.isArray(row.sections) ? row.sections[0] : row.sections;
       const sessions = Array.isArray(row.academic_sessions) ? row.academic_sessions[0] : row.academic_sessions;
-      const subjectAssignments = assignmentsByStudent.get(String(row.id)) || [];
+      const classId = (classes as { id?: string })?.id;
+      const sessionId = (sessions as { id?: string })?.id;
+      const key = classId && sessionId ? `${classId}:${sessionId}` : "";
+      const classSubjects = classSubjectMap.get(key) || [];
+
+      // Start with class subjects (included by default), then apply student overrides.
+      const effective = new Map<string, "INCLUDE" | "EXCLUDE">();
+      for (const name of classSubjects) effective.set(name, "INCLUDE");
+      for (const token of assignmentsByStudent.get(String(row.id)) || []) {
+        const isExclude = token.startsWith("-");
+        const name = token.replace(/^[+-]/, "");
+        effective.set(name, isExclude ? "EXCLUDE" : "INCLUDE");
+      }
+
+      // Emit included subjects with + and excluded ones with - (template format).
+      const subjectAssignments = Array.from(effective.entries())
+        .filter(([, state]) => state === "INCLUDE")
+        .map(([name]) => `+${name}`)
+        .concat(
+          Array.from(effective.entries())
+            .filter(([, state]) => state === "EXCLUDE")
+            .map(([name]) => `-${name}`),
+        );
       const values = [
         String(row.admission_number ?? ""),
         String(row.roll_number ?? ""),
