@@ -5,6 +5,7 @@ import {
 import {
   parseTeacherAssignmentsCsv,
 } from "@/lib/teacher-assignments/teacherAssignmentsCsv";
+import { resolveAssignments } from "@/lib/teacher-assignments/resolveAssignments";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
@@ -64,25 +65,30 @@ export async function POST(req: Request): Promise<NextResponse> {
     const text = await file.text();
     const parsed = parseTeacherAssignmentsCsv(text);
 
-    // Import only the valid rows; invalid rows are reported but do not block the import.
-    if (parsed.rows.length === 0) {
+    // Drop rows that fail entity resolution (e.g. missing teacher) so the RPC
+    // only receives resolvable rows; report the rest as errors.
+    const { errors: entityErrors } = await resolveAssignments(supabase, parsed.rows, autoCreate);
+    const invalidRowNumbers = new Set(entityErrors.map((e) => e.row));
+    const validRows = parsed.rows.filter((r) => !invalidRowNumbers.has(r.row ?? 0));
+
+    if (validRows.length === 0) {
       return NextResponse.json(
         {
           success: false,
           error: "No valid rows to import.",
-          errors: parsed.errors,
+          errors: entityErrors,
         },
         { status: 400 },
       );
     }
 
-    const result = await importTeacherAssignmentsFromCsv(parsed.rows, autoCreate, sync);
+    const result = await importTeacherAssignmentsFromCsv(validRows, autoCreate, sync);
 
     return NextResponse.json(
       {
         ...result,
-        invalidRows: parsed.errors.length,
-        errors: result.errors ?? parsed.errors,
+        invalidRows: parsed.errors.length + entityErrors.length,
+        errors: result.errors ?? [...parsed.errors, ...entityErrors],
       },
       { status: result.success ? 200 : 400 },
     );

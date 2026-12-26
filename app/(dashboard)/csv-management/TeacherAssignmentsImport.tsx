@@ -50,6 +50,7 @@ export function TeacherAssignmentsImport() {
   const [preview, setPreview] = useState<PreviewResult | null>(null);
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
+  const [importErrors, setImportErrors] = useState<Array<{ row: number; message: string }>>([]);
   const [error, setError] = useState<string | null>(null);
   const [showAll, setShowAll] = useState(false);
 
@@ -57,6 +58,7 @@ export function TeacherAssignmentsImport() {
     setFile(null);
     setPreview(null);
     setResult(null);
+    setImportErrors([]);
     setError(null);
     setShowAll(false);
     setStep("upload");
@@ -95,6 +97,7 @@ export function TeacherAssignmentsImport() {
       setImporting(false);
       if (!res.ok) {
         setError(data.error || "Import failed.");
+        setImportErrors(data.errors || []);
         setStep("preview");
         return;
       }
@@ -185,6 +188,16 @@ export function TeacherAssignmentsImport() {
                   </details>
                 )}
                 {error && <p className="text-sm text-destructive">{error}</p>}
+                {importErrors.length > 0 && (
+                  <details className="text-sm" open>
+                    <summary className="cursor-pointer text-destructive">Rows not imported ({importErrors.length})</summary>
+                    <ul className="mt-2 space-y-1 text-destructive">
+                      {importErrors.slice(0, 50).map((e, i) => (
+                        <li key={i}>Row {e.row}: {e.message}</li>
+                      ))}
+                    </ul>
+                  </details>
+                )}
                 <div className="flex gap-2">
                   <Button onClick={handleImport} disabled={importing || preview.validRows === 0}>
                     {importing ? "Importing..." : `Import ${preview.validRows} Assignment(s)`}

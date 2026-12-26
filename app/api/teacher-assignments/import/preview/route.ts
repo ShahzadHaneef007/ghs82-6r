@@ -1,7 +1,6 @@
 import { NextResponse } from "next/server";
-import {
-  parseTeacherAssignmentsCsv,
-} from "@/lib/teacher-assignments/teacherAssignmentsCsv";
+import { parseTeacherAssignmentsCsv } from "@/lib/teacher-assignments/teacherAssignmentsCsv";
+import { resolveAssignments } from "@/lib/teacher-assignments/resolveAssignments";
 import { createClient } from "@/lib/supabase/server";
 
 const MAX_FILE_SIZE = 2 * 1024 * 1024;
@@ -59,13 +58,17 @@ export async function POST(req: Request): Promise<NextResponse> {
     const text = await file.text();
     const parsed = parseTeacherAssignmentsCsv(text);
 
+    // Validate entity resolution (teacher/class/section/subject/session) so the
+    // preview reflects what the import RPC will actually accept.
+    const { errors: entityErrors } = await resolveAssignments(supabase, parsed.rows, true);
+
     return NextResponse.json({
       success: true,
       rows: parsed.rows,
-      errors: parsed.errors,
-      totalRows: parsed.rows.length + parsed.errors.length,
-      validRows: parsed.rows.length,
-      invalidRows: parsed.errors.length,
+      errors: [...parsed.errors, ...entityErrors],
+      totalRows: parsed.rows.length + parsed.errors.length + entityErrors.length,
+      validRows: parsed.rows.length - entityErrors.length,
+      invalidRows: parsed.errors.length + entityErrors.length,
     });
   } catch (err) {
     return NextResponse.json(
