@@ -1,5 +1,6 @@
 import { getCurrentUser } from "@/lib/auth/check-admin";
 import Link from "next/link";
+import { StudentRegisterImport } from "./StudentRegisterImport";
 import {
   Card,
   CardContent,
@@ -64,9 +65,7 @@ export default async function CsvManagementPage() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" asChild>
-                <Link href="/students">Import Students</Link>
-              </Button>
+              <StudentRegisterImport />
               <Button variant="outline" size="sm" asChild>
                 <a href="/api/students/export-csv">Export Students (CSV)</a>
               </Button>
