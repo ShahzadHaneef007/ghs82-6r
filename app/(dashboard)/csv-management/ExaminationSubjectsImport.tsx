@@ -18,6 +18,7 @@ interface DraftExamination {
 }
 
 interface PreviewRow {
+  row?: number;
   id?: string;
   class_name: string;
   section_name: string;
@@ -189,8 +190,9 @@ export function ExaminationSubjectsImport({
                       </tr>
                     </thead>
                     <tbody>
-                      {preview.rows.slice(0, showAll ? undefined : 20).map((r) => (
-                        <tr key={r.id ?? `${r.class_name}-${r.section_name}-${r.subject_name}`}>
+                      {preview.rows.slice(0, showAll ? undefined : 20).map((r, idx) => (
+                        <tr key={r.id ?? r.row ?? idx}>
+                          <td className="p-2">{r.row ?? idx + 1}</td>
                           <td className="p-2">{r.class_name}</td>
                           <td className="p-2">{r.section_name}</td>
                           <td className="p-2">{r.subject_name}</td>
