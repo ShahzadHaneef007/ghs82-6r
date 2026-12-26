@@ -1,8 +1,8 @@
 import { getCurrentUser } from "@/lib/auth/check-admin";
-import Link from "next/link";
 import { StudentRegisterImport } from "./StudentRegisterImport";
 import { TeacherAssignmentsImport } from "./TeacherAssignmentsImport";
 import { ExaminationSubjectsImport } from "./ExaminationSubjectsImport";
+import { MarksRegisterImport } from "./MarksRegisterImport";
 import { listExaminations } from "@/app/(dashboard)/actions/examinations/crud";
 import {
   Card,
@@ -181,9 +181,7 @@ export default async function CsvManagementPage() {
               <Button variant="outline" size="sm" asChild>
                 <a href="/api/marks/export">Export Existing Marks (CSV)</a>
               </Button>
-              <Button size="sm" asChild>
-                <Link href="/marks/import">Import Examination Marks</Link>
-              </Button>
+              <MarksRegisterImport />
             </div>
             <p className="text-xs text-muted-foreground">
               Import via the Marks Import page (preview + ADMIN confirm, blocks
