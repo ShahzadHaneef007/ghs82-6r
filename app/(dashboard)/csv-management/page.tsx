@@ -68,12 +68,19 @@ export default async function CsvManagementPage() {
             </div>
             <div className="flex flex-wrap gap-2">
               <Button size="sm" asChild>
-                <Link href="/students">Upload / Preview / Import</Link>
+                <Link href="/students">Import Students</Link>
+              </Button>
+              <Button variant="outline" size="sm" asChild>
+                <a href="/api/students/export-csv">Export Students (CSV)</a>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Import via the Students page. Supports custom CSV with archive logic
-              for students not in the import file.
+              Import: upload <code>students_register.csv</code>, preview rows,
+              validate admission number uniqueness, class/section/session, and
+              subject assignments (+ ADD / - EXCLUDE), then confirm for ADMIN
+              before importing. Shows inserted/updated/skipped/failed summary.
+              Export: download the complete register including
+              <code> subject_assignments</code> per student.
             </p>
           </CardContent>
         </Card>
@@ -138,16 +145,15 @@ export default async function CsvManagementPage() {
                   Download Sample CSV
                 </a>
               </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
               <Button size="sm" asChild>
-                <Link href="/examinations">Upload / Preview / Import</Link>
+                <Link href="/examinations">Import Examination Subjects</Link>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Select an examination from the Examinations page to access the CSV
-              import/export card. Template and export are available per
-              examination.
+              Select a DRAFT examination on the Examinations page to access
+              per-examination CSV import (preview, validation, ADMIN confirm) and
+              export. Only DRAFT examinations can be updated; marks must pass
+              maximum/passing validation.
             </p>
           </CardContent>
         </Card>
@@ -169,15 +175,18 @@ export default async function CsvManagementPage() {
                   Download Sample CSV
                 </a>
               </Button>
-            </div>
-            <div className="flex flex-wrap gap-2">
+              <Button variant="outline" size="sm" asChild>
+                <a href="/api/marks/export">Export Existing Marks (CSV)</a>
+              </Button>
               <Button size="sm" asChild>
-                <Link href="/marks/import">Upload / Preview / Import</Link>
+                <Link href="/marks/import">Import Examination Marks</Link>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Import via the Marks Import page. Workflow-aware: blocks import on
-              APPROVED/PUBLISHED subjects.
+              Import via the Marks Import page (preview + ADMIN confirm, blocks
+              APPROVED/PUBLISHED subjects, preserves absent vs pending vs zero).
+              Export downloads all stored marks with admission/roll number,
+              maximum/passing marks, obtained marks, and absent status.
             </p>
           </CardContent>
         </Card>
