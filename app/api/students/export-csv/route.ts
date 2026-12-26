@@ -39,9 +39,9 @@ export async function GET(): Promise<NextResponse> {
         `
         id, admission_number, roll_number, first_name, last_name, father_name,
         date_of_birth, gender, form_b, sis_student_id, phone, address, status,
-        classes!students_class_id_fkey (name),
-        sections!students_section_id_fkey (name),
-        academic_sessions!students_academic_session_id_fkey (name, id)
+        classes!students_class_id_fkey (id, name),
+        sections!students_section_id_fkey (id, name),
+        academic_sessions!students_academic_session_id_fkey (id, name)
       `,
       )
       .eq("status", "ACTIVE")
