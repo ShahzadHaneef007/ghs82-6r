@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
@@ -53,6 +54,7 @@ export function ExaminationSubjectsImport({
 }: {
   examinations: DraftExamination[];
 }) {
+  const router = useRouter();
   const [open, setOpen] = useState(false);
   const [step, setStep] = useState<"upload" | "preview" | "result">("upload");
   const [examinationId, setExaminationId] = useState("");
@@ -245,7 +247,15 @@ export function ExaminationSubjectsImport({
                   ))}
                 </ul>
               )}
-              <Button onClick={() => setOpen(false)}>Done</Button>
+              <Button
+                onClick={() => {
+                  setOpen(false);
+                  reset();
+                  router.refresh();
+                }}
+              >
+                Done
+              </Button>
             </>
           )}
         </DialogContent>
