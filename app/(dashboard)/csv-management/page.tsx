@@ -104,11 +104,6 @@ export default async function CsvManagementPage() {
                   Download Blank Template
                 </a>
               </Button>
-              <Button variant="outline" size="sm" asChild>
-                <a href="/api/teacher-assignments/export">
-                  Export Existing Data
-                </a>
-              </Button>
             </div>
             <div className="flex flex-wrap gap-2">
               <TeacherAssignmentsImport />
