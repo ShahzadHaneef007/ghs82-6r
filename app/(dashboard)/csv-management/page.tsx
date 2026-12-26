@@ -1,6 +1,7 @@
 import { getCurrentUser } from "@/lib/auth/check-admin";
 import Link from "next/link";
 import { StudentRegisterImport } from "./StudentRegisterImport";
+import { TeacherAssignmentsImport } from "./TeacherAssignmentsImport";
 import {
   Card,
   CardContent,
@@ -110,13 +111,17 @@ export default async function CsvManagementPage() {
               </Button>
             </div>
             <div className="flex flex-wrap gap-2">
-              <Button size="sm" asChild>
-                <Link href="/teacher-assignments">Upload / Preview / Import</Link>
+              <TeacherAssignmentsImport />
+              <Button variant="outline" size="sm" asChild>
+                <a href="/api/teacher-assignments/export">Export Existing Data (CSV)</a>
               </Button>
             </div>
             <p className="text-xs text-muted-foreground">
-              Import via the Teacher Assignments page. Auto-creates missing
-              classes, sections, and subjects.
+              Import: upload the register CSV, preview rows, then confirm for ADMIN.
+              Leave subject empty for attendance assignments (one teacher per
+              class-section-session); a subject creates a teaching assignment.
+              Auto-creates missing classes, sections, and subjects.
+              Export: downloads all current teacher/attendance assignments.
             </p>
           </CardContent>
         </Card>
