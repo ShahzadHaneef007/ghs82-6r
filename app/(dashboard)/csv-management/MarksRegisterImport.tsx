@@ -132,10 +132,7 @@ export function MarksRegisterImport() {
               </DialogHeader>
               <div className="space-y-4">
                 <Input type="file" accept=".csv" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-                <div className="flex flex-wrap gap-2">
-                  <Button variant="outline" size="sm" asChild>
-                    <a href="/sample-marks.csv" download>Download Sample CSV</a>
-                  </Button>
+                <div className="flex gap-2">
                   <Button onClick={handlePreview} disabled={!file || busy === "previewing"}>
                     {busy === "previewing" ? "Previewing..." : "Preview"}
                   </Button>
