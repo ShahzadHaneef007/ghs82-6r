@@ -174,7 +174,7 @@ export default async function CsvManagementPage() {
           <CardContent className="space-y-3">
             <div className="flex flex-wrap gap-2">
               <Button variant="outline" size="sm" asChild>
-                <a href="/csv-templates/examination_marks_register.csv" download>
+                <a href="/sample-marks.csv" download>
                   Download Sample CSV
                 </a>
               </Button>

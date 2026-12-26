@@ -120,16 +120,22 @@ export function MarksRegisterImport() {
               <DialogHeader>
                 <DialogTitle>Import Examination Marks</DialogTitle>
                 <DialogDescription>
-                  Upload a CSV with columns: Academic Session, Exam / Term, Class,
-                  Section, Roll Number, and one column per subject. Values: a number
-                  = obtained marks, A/Absent = absent, blank = pending (never zero,
-                  never overwrites existing marks). Preview first; nothing is saved
-                  until you confirm.
+                  Wide-format CSV: one row per student with columns{" "}
+                  <strong>Academic Session, Exam / Term, Class, Section, Roll Number</strong>{" "}
+                  (plus optional Teacher Name / Student Name) and then <strong>one
+                  column per subject</strong> using the exact subject names. Values: a
+                  number = obtained marks, A/Absent = absent, blank = pending (never
+                  zero, never overwrites existing marks). The download-sample link
+                  shows the exact format. Preview first; nothing is saved until you
+                  confirm.
                 </DialogDescription>
               </DialogHeader>
               <div className="space-y-4">
                 <Input type="file" accept=".csv" onChange={(e) => setFile(e.target.files?.[0] || null)} />
-                <div className="flex gap-2">
+                <div className="flex flex-wrap gap-2">
+                  <Button variant="outline" size="sm" asChild>
+                    <a href="/sample-marks.csv" download>Download Sample CSV</a>
+                  </Button>
                   <Button onClick={handlePreview} disabled={!file || busy === "previewing"}>
                     {busy === "previewing" ? "Previewing..." : "Preview"}
                   </Button>

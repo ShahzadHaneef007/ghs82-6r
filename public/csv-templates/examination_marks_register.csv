@@ -1,15 +1,18 @@
-# Examination Marks Register CSV Template
-# Mandatory fields: academic_session, examination, class, section, subject, admission_number OR roll_number (one is required for identification)
-# Optional fields: student_name (informational only), maximum_marks (reference), passing_marks (reference), obtained_marks, is_absent
-# Admission number or roll number is required to identify the student.
-# Student name is informational and not used for matching.
-# Maximum and passing marks are reference values from the examination subject configuration.
-# Obtained marks must be a whole number within 0 to maximum_marks.
-# Absent status: use TRUE, absent, or A to mark a student absent; leave blank for pending.
-# Blank obtained_marks means pending (not zero).
+# Examination Marks Register CSV Template (wide format)
+# Mandatory columns: Academic Session, Exam / Term, Class, Section, Roll Number
+# Optional columns: Teacher Name, Student Name, and one column per subject
+# (subject columns must match the examination subject names exactly).
+# Rows = one per student; each subject column holds that student's marks.
+#
+# Marks values:
+#   Number        = obtained marks (must be 0..max_marks)
+#   A / Absent    = absent
+#   Blank         = pending (NOT zero; will not overwrite existing marks)
+#
+# The import matches students by Roll Number (roll_no / rollno / roll also work).
+# It resolves the session, examination, class, and section from the header values,
+# then applies each subject column to the matching examination subject.
 # Remove these comment lines before importing.
-academic_session,examination,class,section,subject,admission_number,roll_number,student_name,maximum_marks,passing_marks,obtained_marks,is_absent
-2026-2027,December Test,8,A,Mathematics,S-2026-001,101,Ahmed Khan,100,40,85,
-2026-2027,December Test,8,A,Mathematics,S-2026-002,102,Fatima Ali,100,40,,TRUE
-,,,,,,,,,,,,
-,,,,,,,,,,,,
+Academic Session,Exam / Term,Class,Section,Teacher Name,Roll Number,Student Name,Mathematics,English,Islamiat
+2026-2027,December Test,8,A,Ahmed Khan,101,Ahmed Khan,85,90,A
+2026-2027,December Test,8,A,Ahmed Khan,102,Sara Ahmed,,78,90
