@@ -45,6 +45,7 @@ export function StudentRegisterImport() {
   const [importing, setImporting] = useState(false);
   const [result, setResult] = useState<ImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [showAll, setShowAll] = useState(false);
 
   function reset() {
     setFile(null);
@@ -67,6 +68,7 @@ export function StudentRegisterImport() {
         return;
       }
       setPreview(data);
+      setShowAll(false);
       setStep("preview");
     } catch {
       setError("Failed to preview CSV.");
@@ -146,7 +148,7 @@ export function StudentRegisterImport() {
                       </tr>
                     </thead>
                     <tbody>
-                      {preview.rows.slice(0, 20).map((r) => (
+                      {preview.rows.slice(0, showAll ? undefined : 20).map((r) => (
                         <tr key={r.rowNumber} className={r.valid ? "" : "text-destructive"}>
                           <td className="p-2">{r.rowNumber}</td>
                           <td className="p-2">{r.data.admission_number || "-"}</td>
@@ -159,6 +161,11 @@ export function StudentRegisterImport() {
                     </tbody>
                   </table>
                 </div>
+                {preview.totalRows > 20 && (
+                  <Button variant="ghost" size="sm" onClick={() => setShowAll((v) => !v)}>
+                    {showAll ? "Show first 20" : `Show all ${preview.totalRows} rows`}
+                  </Button>
+                )}
                 {preview.invalidRows > 0 && (
                   <details className="text-sm">
                     <summary className="cursor-pointer">Show invalid rows</summary>
