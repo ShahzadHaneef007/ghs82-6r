@@ -37,6 +37,7 @@ interface ImportResult {
   skipped?: number;
   failed?: number;
   total?: number;
+  invalidRows?: number;
   errors?: Array<{ row: number; message: string }>;
   message?: string;
   error?: string;
@@ -94,6 +95,7 @@ export function TeacherAssignmentsImport() {
       setImporting(false);
       if (!res.ok) {
         setError(data.error || "Import failed.");
+        setStep("preview");
         return;
       }
       setResult(data);
@@ -173,7 +175,7 @@ export function TeacherAssignmentsImport() {
                   </Button>
                 )}
                 {preview.errors.length > 0 && (
-                  <details className="text-sm">
+                  <details className="text-sm" open>
                     <summary className="cursor-pointer text-destructive">Show invalid rows ({preview.errors.length})</summary>
                     <ul className="mt-2 space-y-1 text-destructive">
                       {preview.errors.slice(0, 50).map((e, i) => (
@@ -182,6 +184,7 @@ export function TeacherAssignmentsImport() {
                     </ul>
                   </details>
                 )}
+                {error && <p className="text-sm text-destructive">{error}</p>}
                 <div className="flex gap-2">
                   <Button onClick={handleImport} disabled={importing || preview.validRows === 0}>
                     {importing ? "Importing..." : `Import ${preview.validRows} Assignment(s)`}
@@ -198,6 +201,7 @@ export function TeacherAssignmentsImport() {
                 <DialogTitle>Import Complete</DialogTitle>
                 <DialogDescription>
                   {result.message || `Inserted ${result.inserted ?? 0}, updated ${result.updated ?? 0}, skipped ${result.skipped ?? 0}, failed ${result.failed ?? 0}.`}
+                  {result.invalidRows ? ` (${result.invalidRows} invalid row(s) skipped)` : ""}
                 </DialogDescription>
               </DialogHeader>
               {result.errors && result.errors.length > 0 && (

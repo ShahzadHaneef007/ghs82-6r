@@ -64,29 +64,28 @@ export async function POST(req: Request): Promise<NextResponse> {
     const text = await file.text();
     const parsed = parseTeacherAssignmentsCsv(text);
 
-    if (parsed.errors.length > 0) {
+    // Import only the valid rows; invalid rows are reported but do not block the import.
+    if (parsed.rows.length === 0) {
       return NextResponse.json(
         {
           success: false,
-          error: "The CSV contains errors that must be fixed before importing.",
+          error: "No valid rows to import.",
           errors: parsed.errors,
         },
         { status: 400 },
       );
     }
-    if (parsed.rows.length === 0) {
-      return NextResponse.json({
-        success: true,
-        inserted: 0,
-        updated: 0,
-        total: 0,
-        message: "No data rows found.",
-      });
-    }
 
     const result = await importTeacherAssignmentsFromCsv(parsed.rows, autoCreate, sync);
 
-    return NextResponse.json(result, { status: result.success ? 200 : 400 });
+    return NextResponse.json(
+      {
+        ...result,
+        invalidRows: parsed.errors.length,
+        errors: result.errors ?? parsed.errors,
+      },
+      { status: result.success ? 200 : 400 },
+    );
   } catch (err) {
     return NextResponse.json(
       {
