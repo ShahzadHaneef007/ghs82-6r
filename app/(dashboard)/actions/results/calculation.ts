@@ -1117,7 +1117,14 @@ export async function getPublishedSnapshots({
 
   let query = supabase
     .from("examination_result_snapshot")
-    .select("*")
+    .select(
+      `
+      *,
+      examinations!examination_result_snapshot_examination_id_fkey (title),
+      classes!examination_result_snapshot_class_id_fkey (name),
+      sections!examination_result_snapshot_section_id_fkey (name)
+    `,
+    )
     .order("published_at", { ascending: false });
 
   if (examination_id) {
@@ -1142,6 +1149,9 @@ export async function getPublishedSnapshots({
       examination_id: String(s.examination_id),
       class_id: String(s.class_id),
       section_id: String(s.section_id),
+      examination_title: (s.examinations as { title?: string } | null)?.title || "",
+      class_name: (s.classes as { name?: string } | null)?.name || "",
+      section_name: (s.sections as { name?: string } | null)?.name || "",
       academic_session_id: String(s.academic_session_id),
       grading_config_id: (s.grading_config_id as string | null) || null,
       grading_config_version: Number(s.grading_config_version),

@@ -140,7 +140,14 @@ export default function ApprovalDashboardPage() {
   }>>([]);
   const [processing, setProcessing] = useState<Set<string>>(new Set());
   const [publishableGroups, setPublishableGroups] = useState<PublishableClassSection[]>([]);
-  const [publishedSnapshots, setPublishedSnapshots] = useState<Array<{ examination_id: string; class_id: string; section_id: string }>>([]);
+  const [publishedSnapshots, setPublishedSnapshots] = useState<Array<{
+    examination_id: string;
+    class_id: string;
+    section_id: string;
+    examination_title?: string;
+    class_name?: string;
+    section_name?: string;
+  }>>([]);
   const [finalPublishGroup, setFinalPublishGroup] = useState<PublishableClassSection | null>(null);
 
   // Check admin role via server
@@ -615,7 +622,7 @@ export default function ApprovalDashboardPage() {
             {publishedSnapshots.map((s) => (
               <div key={`${s.examination_id}:${s.class_id}:${s.section_id}`} className="flex items-center justify-between border rounded p-2">
                 <span className="text-sm">
-                  {s.examination_id} • {s.class_id} • {s.section_id}
+                  {s.examination_title || s.examination_id} • {s.class_name || s.class_id} • {s.section_name || s.section_id}
                 </span>
                 <Button
                   size="sm"
