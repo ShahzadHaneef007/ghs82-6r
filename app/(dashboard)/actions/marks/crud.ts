@@ -1662,11 +1662,22 @@ export async function listExaminationSubjectsForApproval({
       subjectId: String(r.subject_id || ""),
     });
     const totalStudents = eligibleIds.length;
+    // If the subject was removed from class_subjects, fall back to students
+    // who already have marks for this examination subject so progress isn't 0.
+    let effectiveIds = eligibleIds;
+    if (effectiveIds.length === 0) {
+      const { data: markRows } = await supabase
+        .from("marks")
+        .select("student_id")
+        .eq("examination_subject_id", String(r.id || ""));
+      effectiveIds = Array.from(new Set((markRows || []).map((m) => String((m as Record<string, unknown>).student_id))));
+    }
     const marksEntered = await countEnteredMarks(
       supabase,
       String(r.id || ""),
-      eligibleIds,
+      effectiveIds,
     );
+    const finalTotal = Math.max(totalStudents, effectiveIds.length);
 
     subjects.push({
       id: String(r.id || ""),
@@ -1699,9 +1710,9 @@ export async function listExaminationSubjectsForApproval({
       approved_at: (r.approved_at as string | null) || null,
       published_by: (r.published_by as string | null) || null,
       published_at: (r.published_at as string | null) || null,
-      totalStudents,
+      totalStudents: finalTotal,
       marksEntered: marksEntered || 0,
-      marksPending: Math.max(0, totalStudents - (marksEntered || 0)),
+      marksPending: Math.max(0, finalTotal - (marksEntered || 0)),
     });
   }
 
