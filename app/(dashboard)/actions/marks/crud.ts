@@ -561,8 +561,16 @@ export async function getMarksSummary({
     return { totalStudents: 0, marksEntered: 0, marksPending: 0, error: eligibleError };
   }
 
-  const totalStudents = eligibleIds.length;
-  const marksEntered = await countEnteredMarks(supabase, examinationSubjectId, eligibleIds);
+  let effectiveIds = eligibleIds;
+  if (effectiveIds.length === 0) {
+    const { data: markRows } = await supabase
+      .from("marks")
+      .select("student_id")
+      .eq("examination_subject_id", examinationSubjectId);
+    effectiveIds = Array.from(new Set((markRows || []).map((m) => String((m as Record<string, unknown>).student_id))));
+  }
+  const totalStudents = Math.max(eligibleIds.length, effectiveIds.length);
+  const marksEntered = await countEnteredMarks(supabase, examinationSubjectId, effectiveIds);
 
   return {
     totalStudents,
