@@ -124,7 +124,6 @@ export default function ApprovalDashboardPage() {
   const [returnDialogId, setReturnDialogId] = useState<string | null>(null);
   const [returnDialogTitle, setReturnDialogTitle] = useState("");
   const [returnReason, setReturnReason] = useState("");
-  const [approveDialogId, setApproveDialogId] = useState<string | null>(null);
   const [publishDialogId, setPublishDialogId] = useState<string | null>(null);
   const [unpublishDialogId, setUnpublishDialogId] = useState<string | null>(null);
   const [unpublishDialogTitle, setUnpublishDialogTitle] = useState("");
@@ -259,10 +258,6 @@ export default function ApprovalDashboardPage() {
     window.location.href = path;
   };
 
-  const handleApprove = (id: string) => {
-    setApproveDialogId(id);
-  };
-
   const handleReturn = (id: string, title: string) => {
     setReturnDialogId(id);
     setReturnDialogTitle(title);
@@ -271,25 +266,6 @@ export default function ApprovalDashboardPage() {
 
   const handlePublish = (id: string) => {
     setPublishDialogId(id);
-  };
-
-  const handleConfirmApprove = async () => {
-    if (!approveDialogId) return;
-    setProcessing((prev) => new Set([...prev, approveDialogId]));
-    try {
-      const result = await approveMarks({ examinationSubjectId: approveDialogId, approvedBy: "" });
-      if (result.success) {
-        toast.success("Marks approved.");
-        setApproveDialogId(null);
-        navigate(window.location.pathname + "?" + queryString());
-      } else {
-        toast.error(result.error || "Failed to approve marks.");
-      }
-    } catch (err) {
-      toast.error(err instanceof Error ? err.message : "Failed to approve marks.");
-    } finally {
-      setProcessing((prev) => { const next = new Set(prev); next.delete(approveDialogId); return next; });
-    }
   };
 
   const handleConfirmReturn = async () => {
@@ -849,22 +825,6 @@ export default function ApprovalDashboardPage() {
             <Button onClick={() => setReturnDialogId(null)}>Cancel</Button>
             <Button onClick={handleConfirmReturn} disabled={!returnReason.trim() || processing.has(returnDialogId || "")}>
               {processing.has(returnDialogId || "") ? "Returning..." : "Return Marks"}
-            </Button>
-          </DialogFooter>
-        </DialogContent>
-      </Dialog>
-
-      {/* Approve Dialog */}
-      <Dialog open={approveDialogId !== null} onOpenChange={(open) => { if (!open) setApproveDialogId(null); }}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Approve Marks</DialogTitle>
-            <DialogDescription>Approve the submitted marks for this examination subject.</DialogDescription>
-          </DialogHeader>
-          <DialogFooter>
-            <Button onClick={() => setApproveDialogId(null)}>Cancel</Button>
-            <Button onClick={handleConfirmApprove} disabled={processing.has(approveDialogId || "")} className="bg-green-600 hover:bg-green-700">
-              {processing.has(approveDialogId || "") ? "Approving..." : "Approve Marks"}
             </Button>
           </DialogFooter>
         </DialogContent>
