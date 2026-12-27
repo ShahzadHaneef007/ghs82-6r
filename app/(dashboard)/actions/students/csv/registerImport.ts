@@ -416,6 +416,25 @@ export async function importStudentsFromRegisterCsv(
         }
 
         if (!tokenError) {
+          const hasAdd = desired.some((d) => d.type === "ADD");
+          // If the CSV provides an explicit list (+ subjects), make the
+          // student's effective subject set exactly that list: exclude every
+          // class subject not listed.
+          let classSubjectIds: string[] = [];
+          if (hasAdd) {
+            const { data: classSubjects } = await supabase
+              .from("class_subjects")
+              .select("subject_id")
+              .eq("class_id", classId)
+              .eq("academic_session_id", sessionId);
+            classSubjectIds = (classSubjects || []).map((cs) => String((cs as Record<string, unknown>).subject_id));
+            for (const subjectId of classSubjectIds) {
+              if (!desired.some((d) => d.subjectId === subjectId)) {
+                desired.push({ subjectId, type: "EXCLUDE", name: "" });
+              }
+            }
+          }
+
           // Fetch current active overrides for this student/session
           const { data: current } = await supabase
             .from("student_subject_assignments")
@@ -429,7 +448,7 @@ export async function importStudentsFromRegisterCsv(
 
           const desiredMap = new Map(desired.map((d) => [d.subjectId, d]));
 
-          // Remove (deactivate) overrides no longer present
+          // Remove (deactivate) overrides no longer present in the desired set
           for (const [subjectId, cur] of currentMap) {
             if (!desiredMap.has(subjectId)) {
               await supabase
