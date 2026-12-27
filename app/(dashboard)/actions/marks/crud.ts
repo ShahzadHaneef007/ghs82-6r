@@ -197,12 +197,20 @@ export async function getStudentsForMarkEntry({
   // Filter: student is eligible if:
   // - class has subject AND student doesn't have EXCLUDE for it, OR
   // - student has ADD for it
+  // Collect students who already have marks for this examination subject
+  const { data: existingMarkRows } = await supabase
+    .from("marks")
+    .select("student_id")
+    .eq("examination_subject_id", examinationSubjectId);
+  const studentsWithMarks = new Set((existingMarkRows || []).map((m) => String((m as Record<string, unknown>).student_id)));
+
   const eligibleStudents = (students || []).filter((s) => {
     const st = s as Record<string, unknown>;
     const sid = String(st.id);
     const assignmentType = assignmentMap.get(sid);
     if (assignmentType === "EXCLUDE") return false;
     if (assignmentType === "ADD") return true;
+    if (studentsWithMarks.has(sid)) return true;
     // No student-specific assignment - eligible only if class has the subject
     return classHasSubject;
   });
