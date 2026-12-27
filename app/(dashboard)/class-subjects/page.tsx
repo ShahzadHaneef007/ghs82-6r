@@ -95,6 +95,7 @@ export default async function ClassSubjectsPage({
               <TableHeader>
                 <TableRow>
                   <TableHead>Class</TableHead>
+                  <TableHead>Section</TableHead>
                   <TableHead>Subject</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
@@ -106,6 +107,7 @@ export default async function ClassSubjectsPage({
                       <TableCell className="font-medium">
                         {a.class_name || "Unknown class"}
                       </TableCell>
+                      <TableCell>{a.section_name || "All sections"}</TableCell>
                       <TableCell>{a.subject_name || "Unknown subject"}</TableCell>
                       <TableCell className="text-right">
                         <DeleteClassSubjectForm id={a.id} />
@@ -114,7 +116,7 @@ export default async function ClassSubjectsPage({
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={3} className="text-center text-muted-foreground py-4">
+                    <TableCell colSpan={4} className="text-center text-muted-foreground py-4">
                       No class subject assignments found.
                     </TableCell>
                   </TableRow>
