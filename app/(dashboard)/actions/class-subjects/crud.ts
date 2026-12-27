@@ -30,7 +30,7 @@ export async function listClassSubjects(): Promise<{
     };
   }
 
-  const { data, error } = await supabase
+  let { data, error } = await supabase
     .from("class_subjects")
     .select(`
       id, class_id, subject_id, academic_session_id, section_id, created_at,
@@ -42,6 +42,21 @@ export async function listClassSubjects(): Promise<{
     .order("created_at", { ascending: false });
 
   if (error) {
+    // Fallback for databases where migration 043 hasn't been applied yet.
+    const fallback = await supabase
+      .from("class_subjects")
+      .select(`
+        id, class_id, subject_id, academic_session_id, created_at,
+        classes!class_subjects_class_id_fkey (name),
+        subjects!class_subjects_subject_id_fkey (name),
+        academic_sessions!class_subjects_academic_session_id_fkey (name)
+      `)
+      .order("created_at", { ascending: false });
+    data = fallback.data as any;
+    error = fallback.error;
+  }
+
+  if (error) {
     return { assignments: [], error: error.message };
   }
 
@@ -50,7 +65,7 @@ interface ClassSubjectRowWithRelations {
   class_id: string;
   subject_id: string;
   academic_session_id: string | null;
-  section_id: string | null;
+  section_id?: string | null;
   created_at: string;
   classes?: { name: string | null } | null;
   subjects?: { name: string | null } | null;
@@ -65,7 +80,7 @@ interface ClassSubjectRowWithRelations {
     class_id: row.class_id,
     subject_id: row.subject_id,
     academic_session_id: row.academic_session_id,
-    section_id: row.section_id,
+    section_id: row.section_id ?? null,
     created_at: row.created_at,
     class_name: row.classes?.name || null,
     subject_name: row.subjects?.name || null,
