@@ -1139,19 +1139,27 @@ export async function publishMarks({
     return { success: false, error: eligibleError };
   }
 
+  let effectiveStudentIds = studentIds;
+  if (effectiveStudentIds.length === 0) {
+    const { data: markRows } = await supabase
+      .from("marks")
+      .select("student_id")
+      .eq("examination_subject_id", examinationSubjectId);
+    effectiveStudentIds = Array.from(new Set((markRows || []).map((m) => String((m as Record<string, unknown>).student_id))));
+  }
+
   let pendingCount = 0;
-  if (studentIds.length > 0) {
+  if (effectiveStudentIds.length > 0) {
     const { data: marks, error: marksError } = await supabase
       .from("marks")
       .select("student_id, obtained_marks, is_absent")
       .eq("examination_subject_id", examinationSubjectId)
-      .in("student_id", studentIds);
+      .in("student_id", effectiveStudentIds);
 
     if (marksError) {
       return { success: false, error: marksError.message };
     }
 
-    // A row with obtained_marks NULL and is_absent=false is PENDING, not entered.
     const enteredStudentIds = new Set(
       (marks || [])
         .filter((m) => {
@@ -1161,27 +1169,27 @@ export async function publishMarks({
         .map((m) => String((m as Record<string, unknown>).student_id)),
     );
 
-    pendingCount = studentIds.filter(
+    pendingCount = effectiveStudentIds.filter(
       (sid) => !enteredStudentIds.has(String(sid)),
     ).length;
   }
 
-  if (pendingCount > 0 || studentIds.length === 0) {
+  if (pendingCount > 0 || effectiveStudentIds.length === 0) {
     return {
       success: false,
-      error: studentIds.length === 0
+      error: effectiveStudentIds.length === 0
         ? "Cannot publish: not all students have marks entered for this subject."
-        : `Cannot publish: ${pendingCount} of ${studentIds.length} eligible student(s) still have pending marks for this subject (no marks entered and not marked absent). Complete them before publishing.`,
+        : `Cannot publish: ${pendingCount} of ${effectiveStudentIds.length} eligible student(s) still have pending marks for this subject (no marks entered and not marked absent). Complete them before publishing.`,
     };
   }
 
   // Validate: no obtained marks exceed maximum marks
-  if (studentIds.length > 0) {
+  if (effectiveStudentIds.length > 0) {
     const { data: allMarks, error: allMarksError } = await supabase
       .from("marks")
       .select("obtained_marks, is_absent, student_id")
       .eq("examination_subject_id", examinationSubjectId)
-      .in("student_id", studentIds);
+      .in("student_id", effectiveStudentIds);
 
     if (allMarksError) {
       return { success: false, error: allMarksError.message };
