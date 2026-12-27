@@ -113,7 +113,7 @@ export async function createClassSubject(
   }
 
   // Duplicate check (same class, subject and session combination).
-  const { data: existing } = await supabase
+  const { data: existing, error: dupErr } = await supabase
     .from("class_subjects")
     .select("id")
     .eq("class_id", input.class_id)
@@ -121,7 +121,7 @@ export async function createClassSubject(
     .eq("academic_session_id", input.academic_session_id)
     .is("section_id", input.section_id ?? null)
     .maybeSingle();
-  if (existing) {
+  if (!dupErr && existing) {
     return {
       success: false,
       error: "This subject is already assigned to the selected class/section for this academic session.",
@@ -138,12 +138,31 @@ export async function createClassSubject(
     })
     .select("id");
 
+  if (error && /section_id/i.test(error.message)) {
+    const { data: inserted2, error: error2 } = await supabase
+      .from("class_subjects")
+      .insert({
+        class_id: input.class_id,
+        subject_id: input.subject_id,
+        academic_session_id: input.academic_session_id,
+      })
+      .select("id");
+    if (error2) {
+      if (error2.code === "23505") {
+        return { success: false, error: "This subject is already assigned to the selected class for this academic session." };
+      }
+      return { success: false, error: error2.message };
+    }
+    if (!inserted2 || inserted2.length === 0) {
+      return { success: false, error: "Failed to create class subject assignment." };
+    }
+    revalidatePath("/class-subjects");
+    return { success: true };
+  }
+
   if (error) {
     if (error.code === "23505") {
-      return {
-        success: false,
-        error: "This subject is already assigned to the selected class for this academic session.",
-      };
+      return { success: false, error: "This subject is already assigned to the selected class for this academic session." };
     }
     return { success: false, error: error.message };
   }
