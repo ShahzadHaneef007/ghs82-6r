@@ -9,9 +9,11 @@ export interface ClassSubjectRow {
   class_id: string;
   subject_id: string;
   academic_session_id: string | null;
+  section_id: string | null;
   created_at: string;
   class_name?: string | null;
   subject_name?: string | null;
+  section_name?: string | null;
   session_name?: string | null;
 }
 
@@ -31,9 +33,10 @@ export async function listClassSubjects(): Promise<{
   const { data, error } = await supabase
     .from("class_subjects")
     .select(`
-      id, class_id, subject_id, academic_session_id, created_at,
+      id, class_id, subject_id, academic_session_id, section_id, created_at,
       classes!class_subjects_class_id_fkey (name),
       subjects!class_subjects_subject_id_fkey (name),
+      sections!class_subjects_section_id_fkey (name),
       academic_sessions!class_subjects_academic_session_id_fkey (name)
     `)
     .order("created_at", { ascending: false });
@@ -47,9 +50,11 @@ interface ClassSubjectRowWithRelations {
   class_id: string;
   subject_id: string;
   academic_session_id: string | null;
+  section_id: string | null;
   created_at: string;
   classes?: { name: string | null } | null;
   subjects?: { name: string | null } | null;
+  sections?: { name: string | null } | null;
   academic_sessions?: { name: string | null } | null;
 }
 
@@ -60,9 +65,11 @@ interface ClassSubjectRowWithRelations {
     class_id: row.class_id,
     subject_id: row.subject_id,
     academic_session_id: row.academic_session_id,
+    section_id: row.section_id,
     created_at: row.created_at,
     class_name: row.classes?.name || null,
     subject_name: row.subjects?.name || null,
+    section_name: row.sections?.name || null,
     session_name: row.academic_sessions?.name || null,
   }));
 
@@ -73,6 +80,7 @@ export interface CreateClassSubjectInput {
   class_id: string;
   subject_id: string;
   academic_session_id: string;
+  section_id?: string | null;
 }
 
 export async function createClassSubject(
@@ -96,11 +104,12 @@ export async function createClassSubject(
     .eq("class_id", input.class_id)
     .eq("subject_id", input.subject_id)
     .eq("academic_session_id", input.academic_session_id)
+    .is("section_id", input.section_id ?? null)
     .maybeSingle();
   if (existing) {
     return {
       success: false,
-      error: "This subject is already assigned to the selected class for this academic session.",
+      error: "This subject is already assigned to the selected class/section for this academic session.",
     };
   }
 
@@ -110,6 +119,7 @@ export async function createClassSubject(
       class_id: input.class_id,
       subject_id: input.subject_id,
       academic_session_id: input.academic_session_id,
+      section_id: input.section_id ?? null,
     })
     .select("id");
 
