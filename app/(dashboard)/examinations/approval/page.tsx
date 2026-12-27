@@ -721,27 +721,40 @@ export default function ApprovalDashboardPage() {
                                View Marks
                              </Button>
                            </Link>
-                           {s.mark_status === "SUBMITTED" && (
-                            <>
-                              <Button
-                                size="sm"
-                                onClick={() => handleApprove(s.id)}
-                                disabled={processing.has(s.id)}
-                                className={processing.has(s.id) ? "opacity-50" : ""}
-                              >
-                                Approve
-                              </Button>
-                              <Button
-                                size="sm"
-                                variant="outline"
-                                onClick={() => handleReturn(s.id, s.examination_title + ' &bull; ' + s.subject_name)}
-                                disabled={processing.has(s.id)}
-                                className={processing.has(s.id) ? "opacity-50" : ""}
-                              >
-                                Return
-                              </Button>
-                            </>
-                          )}
+                            {s.mark_status === "SUBMITTED" && (
+                             <>
+                               <Button
+                                 size="sm"
+                                 onClick={async () => {
+                                   setProcessing((prev) => new Set([...prev, s.id]));
+                                   try {
+                                     const approveRes = await approveMarks({ examinationSubjectId: s.id, approvedBy: "" });
+                                     if (!approveRes.success) { toast.error(approveRes.error || "Approve failed."); return; }
+                                     const publishRes = await publishMarks({ examinationSubjectId: s.id, publishedBy: "" });
+                                     if (publishRes.success) { toast.success("Approved and published."); window.location.reload(); }
+                                     else { toast.error(publishRes.error || "Publish failed."); }
+                                   } catch (err) {
+                                     toast.error(err instanceof Error ? err.message : "Failed.");
+                                   } finally {
+                                     setProcessing((prev) => { const n = new Set(prev); n.delete(s.id); return n; });
+                                   }
+                                 }}
+                                 disabled={processing.has(s.id)}
+                                 className={processing.has(s.id) ? "opacity-50" : ""}
+                               >
+                                 {processing.has(s.id) ? "Processing..." : "Approve & Publish"}
+                               </Button>
+                               <Button
+                                 size="sm"
+                                 variant="outline"
+                                 onClick={() => handleReturn(s.id, s.examination_title + ' &bull; ' + s.subject_name)}
+                                 disabled={processing.has(s.id)}
+                                 className={processing.has(s.id) ? "opacity-50" : ""}
+                               >
+                                 Return
+                               </Button>
+                             </>
+                           )}
                            {s.mark_status === "RETURNED" && (
                              <>
                                <span className="text-xs text-muted-foreground">
