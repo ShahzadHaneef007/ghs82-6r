@@ -16,14 +16,21 @@ interface Option {
   label: string;
 }
 
+interface SectionOption {
+  value: string;
+  label: string;
+  class_id: string;
+}
+
 async function getOptions() {
   const supabase = createClient();
-  if (!supabase) return { classes: [], subjects: [], sessions: [] };
+  if (!supabase) return { classes: [], subjects: [], sessions: [], sections: [] };
 
-  const [classesRes, subjectsRes, sessionsRes] = await Promise.allSettled([
+  const [classesRes, subjectsRes, sessionsRes, sectionsRes] = await Promise.allSettled([
     supabase.from("classes").select("id, name").eq("archived", false).order("name"),
     supabase.from("subjects").select("id, name").eq("archived", false).order("name"),
     supabase.from("academic_sessions").select("id, name").eq("archived", false).order("name"),
+    supabase.from("sections").select("id, name, class_id").eq("archived", false).order("name"),
   ]);
 
   const toOptions = (
@@ -38,16 +45,26 @@ async function getOptions() {
     return [];
   };
 
+  const sections: SectionOption[] =
+    sectionsRes?.status === "fulfilled" && sectionsRes.value?.data
+      ? sectionsRes.value.data.map((row: { id: string; name: string | null; class_id: string }) => ({
+          value: row.id,
+          label: row.name || "Unknown",
+          class_id: row.class_id,
+        }))
+      : [];
+
   return {
     classes: toOptions(classesRes),
     subjects: toOptions(subjectsRes),
     sessions: toOptions(sessionsRes),
+    sections,
   };
 }
 
 export default async function AddClassSubjectPage() {
   await requireAdmin();
-  const { classes, subjects, sessions } = await getOptions();
+  const { classes, subjects, sessions, sections } = await getOptions();
 
   return (
     <div className="space-y-6">
@@ -71,7 +88,7 @@ export default async function AddClassSubjectPage() {
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <CreateClassSubjectForm classes={classes} subjects={subjects} sessions={sessions} />
+          <CreateClassSubjectForm classes={classes} subjects={subjects} sessions={sessions} sections={sections} />
         </CardContent>
       </Card>
     </div>

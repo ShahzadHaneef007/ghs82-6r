@@ -11,18 +11,28 @@ interface Option {
   label: string;
 }
 
+interface SectionOption {
+  value: string;
+  label: string;
+  class_id: string;
+}
+
 interface CreateClassSubjectFormProps {
   classes: Option[];
   subjects: Option[];
   sessions: Option[];
+  sections: SectionOption[];
 }
 
-export function CreateClassSubjectForm({ classes, subjects, sessions }: CreateClassSubjectFormProps) {
+export function CreateClassSubjectForm({ classes, subjects, sessions, sections }: CreateClassSubjectFormProps) {
   const [classId, setClassId] = useState("");
   const [subjectId, setSubjectId] = useState("");
   const [sessionId, setSessionId] = useState("");
+  const [sectionId, setSectionId] = useState("");
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+
+  const filteredSections = sections.filter((s) => s.class_id === classId);
 
   function validate(): string | null {
     if (!classId) return "Please select a class.";
@@ -44,6 +54,7 @@ export function CreateClassSubjectForm({ classes, subjects, sessions }: CreateCl
       class_id: classId,
       subject_id: subjectId,
       academic_session_id: sessionId,
+      section_id: sectionId || null,
     });
     setLoading(false);
     if (!result.success) {
@@ -55,6 +66,7 @@ export function CreateClassSubjectForm({ classes, subjects, sessions }: CreateCl
     setClassId("");
     setSubjectId("");
     setSessionId("");
+    setSectionId("");
     setError("");
   }
 
@@ -78,6 +90,23 @@ export function CreateClassSubjectForm({ classes, subjects, sessions }: CreateCl
           {classes.map((c) => (
             <option key={c.value} value={c.value}>
               {c.label}
+            </option>
+          ))}
+        </select>
+       </div>
+      <div className="space-y-2">
+        <Label htmlFor="section_id">Section (optional)</Label>
+        <select
+          id="section_id"
+          className="border-input bg-background hover:bg-accent/50 data-[state=open]:bg-accent border rounded-md px-3 py-2 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-1 focus-visible:ring-ring w-full"
+          value={sectionId}
+          onChange={(e) => setSectionId(e.target.value)}
+          disabled={loading || !classId}
+        >
+          <option value="">All sections (class-wide)</option>
+          {filteredSections.map((s) => (
+            <option key={s.value} value={s.value}>
+              {s.label}
             </option>
           ))}
         </select>
