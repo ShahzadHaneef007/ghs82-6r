@@ -655,16 +655,22 @@ export async function submitMarks({
   // Verify teacher assignment matches (section comes from the subject row)
   const sectionId = String((es as Record<string, unknown>).section_id || "") || null;
 
-  const { data: assignment } = await supabase
+  let assignmentQuery = supabase
     .from("teacher_assignments")
     .select("id")
     .eq("teacher_id", authUser.id)
     .eq("class_id", es.class_id as string)
-    .eq("section_id", sectionId || "")
     .eq("subject_id", es.subject_id as string)
     .eq("academic_session_id", academicSessionId || "")
-    .eq("status", "ACTIVE")
-    .maybeSingle();
+    .eq("status", "ACTIVE");
+
+  if (sectionId) {
+    assignmentQuery = assignmentQuery.eq("section_id", sectionId);
+  } else {
+    assignmentQuery = assignmentQuery.is("section_id", null);
+  }
+
+  const { data: assignment } = await assignmentQuery.maybeSingle();
 
   if (!assignment) {
     return {
@@ -688,20 +694,27 @@ export async function submitMarks({
     return { success: false, error: eligibleError };
   }
 
+  let effectiveStudentIds = eligibleStudentIds;
+  if (effectiveStudentIds.length === 0) {
+    const { data: markRows } = await supabase
+      .from("marks")
+      .select("student_id")
+      .eq("examination_subject_id", examinationSubjectId);
+    effectiveStudentIds = Array.from(new Set((markRows || []).map((m) => String((m as Record<string, unknown>).student_id))));
+  }
+
   let pendingCount = 0;
-  if (eligibleStudentIds.length > 0) {
+  if (effectiveStudentIds.length > 0) {
     const { data: marks, error: marksError } = await supabase
       .from("marks")
       .select("student_id, obtained_marks, is_absent")
       .eq("examination_subject_id", examinationSubjectId)
-      .in("student_id", eligibleStudentIds);
+      .in("student_id", effectiveStudentIds);
 
     if (marksError) {
       return { success: false, error: marksError.message };
     }
 
-    // A row with obtained_marks NULL and is_absent=false is PENDING, not entered
-    // (batchSaveMarks creates such rows for every student on first save).
     const enteredStudentIds = new Set(
       (marks || [])
         .filter((m) => {
@@ -711,19 +724,17 @@ export async function submitMarks({
         .map((m) => String((m as Record<string, unknown>).student_id)),
     );
 
-    pendingCount = eligibleStudentIds.filter(
+    pendingCount = effectiveStudentIds.filter(
       (sid) => !enteredStudentIds.has(String(sid)),
     ).length;
-  } else {
-    pendingCount = eligibleStudentIds.length;
   }
 
-  if (pendingCount > 0 || eligibleStudentIds.length === 0) {
+  if (pendingCount > 0 || effectiveStudentIds.length === 0) {
     return {
       success: false,
-      error: eligibleStudentIds.length === 0
+      error: effectiveStudentIds.length === 0
         ? "All students must have marks entered before submission. Please complete mark entry for every student."
-        : `${pendingCount} of ${eligibleStudentIds.length} eligible student(s) still have pending marks (no marks entered and not marked absent). Complete mark entry for every student before submission. Entered marks are kept — pending students are highlighted in the entry form.`,
+        : `${pendingCount} of ${effectiveStudentIds.length} eligible student(s) still have pending marks (no marks entered and not marked absent). Complete mark entry for every student before submission. Entered marks are kept — pending students are highlighted in the entry form.`,
     };
   }
 
