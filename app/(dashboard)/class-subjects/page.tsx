@@ -31,20 +31,42 @@ async function getClassSubjects() {
 export default async function ClassSubjectsPage({
   searchParams,
 }: {
-  searchParams: Promise<{ session?: string }>;
+  searchParams: Promise<{ session?: string; class?: string; section?: string }>;
 }) {
   await requireAdmin();
   const params = await searchParams;
   const sessionFilter = params?.session || "";
+  const classFilter = params?.class || "";
+  const sectionFilter = params?.section || "";
   const assignments = await getClassSubjects();
-  const filtered = sessionFilter
-    ? assignments.filter((a) => a.academic_session_id === sessionFilter)
-    : assignments;
+  const filtered = assignments.filter((a) => {
+    if (sessionFilter && a.academic_session_id !== sessionFilter) return false;
+    if (classFilter && a.class_id !== classFilter) return false;
+    if (sectionFilter && a.section_id !== sectionFilter) return false;
+    return true;
+  });
+
+  // Distinct sessions
   const sessions = Array.from(
     new Map(
       assignments
         .filter((a) => a.academic_session_id)
         .map((a) => [a.academic_session_id as string, a.session_name || a.academic_session_id || ""]),
+    ).entries(),
+  );
+
+  // Distinct classes
+  const classes = Array.from(
+    new Map(assignments.map((a) => [a.class_id, a.class_name || a.class_id])).entries(),
+  );
+
+  // Sections for selected class (cascade)
+  const sections = Array.from(
+    new Map(
+      assignments
+        .filter((a) => !classFilter || a.class_id === classFilter)
+        .filter((a) => a.section_id)
+        .map((a) => [a.section_id as string, a.section_name || a.section_id || ""]),
     ).entries(),
   );
 
@@ -72,23 +94,29 @@ export default async function ClassSubjectsPage({
           </CardDescription>
         </CardHeader>
         <CardContent>
-          <form method="GET" className="mb-4 flex items-center gap-2">
-            <label className="text-sm">Session:</label>
-            <select
-              name="session"
-              defaultValue={sessionFilter}
-              className="border rounded px-2 py-1 text-sm"
-            >
-              <option value="">All sessions</option>
-              {sessions.map(([id, name]) => (
-                <option key={id} value={id}>
-                  {name}
-                </option>
+          <form method="GET" className="mb-4 flex flex-wrap items-center gap-2">
+            <label className="text-sm">Class:</label>
+            <select name="class" defaultValue={classFilter} className="border rounded px-2 py-1 text-sm">
+              <option value="">All classes</option>
+              {classes.map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
               ))}
             </select>
-            <button type="submit" className="border rounded px-2 py-1 text-sm">
-              Filter
-            </button>
+            <label className="text-sm">Section:</label>
+            <select name="section" defaultValue={sectionFilter} className="border rounded px-2 py-1 text-sm">
+              <option value="">All sections</option>
+              {sections.map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
+            <label className="text-sm">Session:</label>
+            <select name="session" defaultValue={sessionFilter} className="border rounded px-2 py-1 text-sm">
+              <option value="">All sessions</option>
+              {sessions.map(([id, name]) => (
+                <option key={id} value={id}>{name}</option>
+              ))}
+            </select>
+            <button type="submit" className="border rounded px-2 py-1 text-sm">Filter</button>
           </form>
           <div className="overflow-x-auto">
             <Table>
