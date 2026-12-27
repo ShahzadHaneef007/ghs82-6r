@@ -28,9 +28,25 @@ async function getClassSubjects() {
   return assignments;
 }
 
-export default async function ClassSubjectsPage() {
+export default async function ClassSubjectsPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ session?: string }>;
+}) {
   await requireAdmin();
+  const params = await searchParams;
+  const sessionFilter = params?.session || "";
   const assignments = await getClassSubjects();
+  const filtered = sessionFilter
+    ? assignments.filter((a) => a.academic_session_id === sessionFilter)
+    : assignments;
+  const sessions = Array.from(
+    new Map(
+      assignments
+        .filter((a) => a.academic_session_id)
+        .map((a) => [a.academic_session_id as string, a.session_name || a.academic_session_id || ""]),
+    ).entries(),
+  );
 
   return (
     <div className="space-y-6">
@@ -52,31 +68,45 @@ export default async function ClassSubjectsPage() {
         <CardHeader>
           <CardTitle>Class Subject Assignments</CardTitle>
           <CardDescription>
-            {assignments.length} assignment(s)
+            {filtered.length} assignment(s)
           </CardDescription>
         </CardHeader>
         <CardContent>
+          <form method="GET" className="mb-4 flex items-center gap-2">
+            <label className="text-sm">Session:</label>
+            <select
+              name="session"
+              defaultValue={sessionFilter}
+              className="border rounded px-2 py-1 text-sm"
+            >
+              <option value="">All sessions</option>
+              {sessions.map(([id, name]) => (
+                <option key={id} value={id}>
+                  {name}
+                </option>
+              ))}
+            </select>
+            <button type="submit" className="border rounded px-2 py-1 text-sm">
+              Filter
+            </button>
+          </form>
           <div className="overflow-x-auto">
             <Table>
               <TableHeader>
                 <TableRow>
                   <TableHead>Class</TableHead>
                   <TableHead>Subject</TableHead>
-                  <TableHead>Academic Session</TableHead>
                   <TableHead className="text-right">Actions</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
-                {assignments.length > 0 ? (
-                  assignments.map((a) => (
+                {filtered.length > 0 ? (
+                  filtered.map((a) => (
                     <TableRow key={a.id}>
                       <TableCell className="font-medium">
                         {a.class_name || "Unknown class"}
                       </TableCell>
                       <TableCell>{a.subject_name || "Unknown subject"}</TableCell>
-                      <TableCell className="text-sm">
-                        {a.session_name || "Not set"}
-                      </TableCell>
                       <TableCell className="text-right">
                         <DeleteClassSubjectForm id={a.id} />
                       </TableCell>
@@ -84,7 +114,7 @@ export default async function ClassSubjectsPage() {
                   ))
                 ) : (
                   <TableRow>
-                    <TableCell colSpan={4} className="text-center text-muted-foreground py-4">
+                    <TableCell colSpan={3} className="text-center text-muted-foreground py-4">
                       No class subject assignments found.
                     </TableCell>
                   </TableRow>
