@@ -344,7 +344,7 @@ export async function getEffectiveSubjects(
   // Get student's class
   const { data: student, error: studentError } = await supabase
     .from("students")
-    .select("class_id")
+    .select("class_id, section_id")
     .eq("id", studentId)
     .single();
 
@@ -353,11 +353,29 @@ export async function getEffectiveSubjects(
   }
 
   // Get class subjects
-  const { data: classSubjects, error: csError } = await supabase
+  let csQuery = supabase
     .from("class_subjects")
     .select("subject_id, subjects!class_subjects_subject_id_fkey (name)")
     .eq("class_id", student.class_id)
     .eq("academic_session_id", academicSessionId);
+
+  if (student.section_id) {
+    csQuery = csQuery.or(`section_id.is.null,section_id.eq.${student.section_id}`);
+  } else {
+    csQuery = csQuery.is("section_id", null);
+  }
+
+  let { data: classSubjects, error: csError } = await csQuery;
+
+  if (csError && /section_id/i.test(csError.message)) {
+    const fallback = await supabase
+      .from("class_subjects")
+      .select("subject_id, subjects!class_subjects_subject_id_fkey (name)")
+      .eq("class_id", student.class_id)
+      .eq("academic_session_id", academicSessionId);
+    classSubjects = fallback.data;
+    csError = fallback.error;
+  }
 
   if (csError) {
     return { subjects: [], error: csError.message };
